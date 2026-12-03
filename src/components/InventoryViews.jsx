@@ -12,6 +12,12 @@ import devinLogo from "../assets/brands/devin.svg";
 import deepseekLogo from "../assets/brands/deepseek.png";
 import zcodeLogo from "../assets/brands/zcode.png";
 import kimiLogo from "../assets/brands/kimi.png";
+import grokLogo from "../assets/brands/grok.svg";
+import piLogo from "../assets/brands/pi.svg";
+import ompLogo from "../assets/brands/omp.svg";
+import hermesLogo from "../assets/brands/hermes.svg";
+import codebuddyLogo from "../assets/brands/codebuddy.svg";
+import antigravityLogo from "../assets/brands/antigravity.svg";
 import { useI18n } from "../lib/i18n.jsx";
 import { toUserErrorMessage } from "../lib/errorMessage.mjs";
 import { SurfaceHeader, SurfaceSectionHeader } from "./SurfaceHeader.jsx";
@@ -29,6 +35,12 @@ const AI_META = {
   deepseek: { bg: "#ffffff", src: deepseekLogo, mode: "contain" },
   zcode: { bg: "#18181b", src: zcodeLogo, mode: "contain" },
   kimi: { bg: "#111111", src: kimiLogo, mode: "contain" },
+  grok: { bg: "#000000", src: grokLogo, mode: "contain" },
+  pi: { bg: "#0b1220", src: piLogo, mode: "contain" },
+  omp: { bg: "#111827", src: ompLogo, mode: "contain" },
+  hermes: { bg: "#1e1b4b", src: hermesLogo, mode: "contain" },
+  codebuddy: { bg: "#0052d9", src: codebuddyLogo, mode: "contain" },
+  antigravity: { bg: "#0f172a", src: antigravityLogo, mode: "contain" },
 };
 
 export const AiAvatar = React.memo(function AiAvatar({ name, brand, size = 36 }) {

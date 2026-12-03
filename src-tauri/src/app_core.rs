@@ -356,6 +356,80 @@ pub fn assistant_definitions() -> &'static [AssistantDefinition] {
             project_discovery_paths: &[".agents/skills", ".kimi-code/skills"],
             recursive_discovery_depth: 2,
         },
+        AssistantDefinition {
+            name: "Grok Build",
+            ai_type: "skill",
+            icon: "grok",
+            global_install_path: "~/.grok/skills",
+            global_discovery_paths: &["~/.grok/skills"],
+            project_install_path: Some(".grok/skills"),
+            project_discovery_paths: &[".grok/skills"],
+            recursive_discovery_depth: 2,
+        },
+        AssistantDefinition {
+            name: "Pi",
+            ai_type: "skill",
+            icon: "pi",
+            global_install_path: "~/.pi/agent/skills",
+            // Pi 原生目录优先，另读跨工具共享的 ~/.agents/skills（官方文档）。
+            global_discovery_paths: &["~/.pi/agent/skills", "~/.agents/skills"],
+            // Pi 的项目级技能目录就是共享的 .agents/skills（与 Codex 同一约定）。
+            project_install_path: Some(".agents/skills"),
+            project_discovery_paths: &[".agents/skills"],
+            recursive_discovery_depth: 2,
+        },
+        AssistantDefinition {
+            name: "Oh My Pi",
+            ai_type: "skill",
+            icon: "omp",
+            global_install_path: "~/.omp/agent/skills",
+            // omp 是 Pi 的 fork：agent 目录 ~/.omp/agent 由官方 dirs.ts 确认，
+            // skills 元数据库也在该层。项目核验与物化要求所有平台都提供项目
+            // 目录，故项目级沿用 fork 来源 Pi 的 .agents/skills 约定。
+            global_discovery_paths: &["~/.omp/agent/skills", "~/.agents/skills"],
+            project_install_path: Some(".agents/skills"),
+            project_discovery_paths: &[".agents/skills"],
+            recursive_discovery_depth: 2,
+        },
+        AssistantDefinition {
+            name: "Hermes Agent",
+            ai_type: "skill",
+            icon: "hermes",
+            global_install_path: "~/.hermes/skills",
+            // Hermes 官方：~/.hermes/skills 是全局主目录；项目级读原生
+            // .hermes/skills 与共享的 .agents/skills（项目根为最近的 .git 祖先）。
+            global_discovery_paths: &["~/.hermes/skills"],
+            project_install_path: Some(".hermes/skills"),
+            project_discovery_paths: &[".agents/skills", ".hermes/skills"],
+            recursive_discovery_depth: 2,
+        },
+        AssistantDefinition {
+            name: "CodeBuddy",
+            ai_type: "skill",
+            icon: "codebuddy",
+            global_install_path: "~/.codebuddy/skills",
+            // 腾讯 CodeBuddy 与 WorkBuddy Code 共用的技能目录约定。
+            global_discovery_paths: &["~/.codebuddy/skills"],
+            project_install_path: Some(".codebuddy/skills"),
+            project_discovery_paths: &[".codebuddy/skills"],
+            recursive_discovery_depth: 2,
+        },
+        AssistantDefinition {
+            name: "Antigravity",
+            ai_type: "skill",
+            icon: "antigravity",
+            // Antigravity 的全局目录按发行版分化（IDE / CLI / config），其中
+            // config 是三种发行版通用的唯一路径；项目级与 Codex 共用 .agents/skills。
+            global_install_path: "~/.gemini/config/skills",
+            global_discovery_paths: &[
+                "~/.gemini/config/skills",
+                "~/.gemini/antigravity/skills",
+                "~/.gemini/antigravity-cli/skills",
+            ],
+            project_install_path: Some(".agents/skills"),
+            project_discovery_paths: &[".agents/skills"],
+            recursive_discovery_depth: 2,
+        },
     ]
 }
 
@@ -722,13 +796,100 @@ mod tests {
     }
 
     #[test]
+    fn pi_reads_the_shared_agents_directory() {
+        let pi = assistant_definitions()
+            .iter()
+            .find(|assistant| assistant.name == "Pi")
+            .copied()
+            .unwrap();
+        let roots = pi.global_discovery_roots().collect::<Vec<_>>();
+
+        assert!(roots.iter().any(|root| root.ends_with(".pi/agent/skills")));
+        assert!(roots.iter().any(|root| root.ends_with(".agents/skills")));
+        // Pi 的项目级技能目录就是共享的 .agents/skills（官方文档）。
+        let project = Path::new("/tmp/example-project");
+        assert_eq!(
+            pi.project_install_root(project).unwrap(),
+            project.join(".agents/skills")
+        );
+    }
+
+    #[test]
+    fn antigravity_discovery_covers_every_flavour() {
+        let antigravity = assistant_definitions()
+            .iter()
+            .find(|assistant| assistant.name == "Antigravity")
+            .copied()
+            .unwrap();
+        let roots = antigravity.global_discovery_roots().collect::<Vec<_>>();
+
+        assert!(roots
+            .iter()
+            .any(|root| root.ends_with(".gemini/config/skills")));
+        assert!(roots
+            .iter()
+            .any(|root| root.ends_with(".gemini/antigravity/skills")));
+        assert!(roots
+            .iter()
+            .any(|root| root.ends_with(".gemini/antigravity-cli/skills")));
+        // 项目级三发行版通用：工作区根的 .agents/skills。
+        let project = Path::new("/tmp/example-project");
+        assert_eq!(
+            antigravity.project_install_root(project).unwrap(),
+            project.join(".agents/skills")
+        );
+    }
+
+    #[test]
+    fn hermes_reads_native_and_shared_project_directories() {
+        let hermes = assistant_definitions()
+            .iter()
+            .find(|assistant| assistant.name == "Hermes Agent")
+            .copied()
+            .unwrap();
+
+        assert!(hermes.global_install_root().ends_with(".hermes/skills"));
+        let project = Path::new("/tmp/example-project");
+        let project_roots = hermes.project_discovery_roots(project).collect::<Vec<_>>();
+
+        assert!(project_roots
+            .iter()
+            .any(|root| root.ends_with(".hermes/skills")));
+        assert!(project_roots
+            .iter()
+            .any(|root| root.ends_with(".agents/skills")));
+    }
+
+    #[test]
+    fn oh_my_pi_installs_to_the_shared_agents_directory() {
+        let omp = assistant_definitions()
+            .iter()
+            .find(|assistant| assistant.name == "Oh My Pi")
+            .copied()
+            .unwrap();
+
+        assert!(omp.global_install_root().ends_with(".omp/agent/skills"));
+        // 项目核验与物化要求所有平台都有项目目录：omp 沿用 fork 来源 Pi 的
+        // .agents/skills 约定。
+        let project = Path::new("/tmp/example-project");
+        assert_eq!(
+            omp.project_install_root(project).unwrap(),
+            project.join(".agents/skills")
+        );
+        let project_roots = omp.project_discovery_roots(project).collect::<Vec<_>>();
+        assert!(project_roots
+            .iter()
+            .any(|root| root.ends_with(".agents/skills")));
+    }
+
+    #[test]
     fn assistant_path_matrix_matches_upstream_conventions() {
         struct ExpectedPaths {
             name: &'static str,
             icon: &'static str,
             global_install: &'static str,
             global_discovery: &'static [&'static str],
-            project_install: &'static str,
+            project_install: Option<&'static str>,
             project_discovery: &'static [&'static str],
         }
 
@@ -739,7 +900,7 @@ mod tests {
                 icon: "claude",
                 global_install: ".claude/skills",
                 global_discovery: &[".claude/skills"],
-                project_install: ".claude/skills",
+                project_install: Some(".claude/skills"),
                 project_discovery: &[".claude/skills"],
             },
             ExpectedPaths {
@@ -747,7 +908,7 @@ mod tests {
                 icon: "codex",
                 global_install: ".agents/skills",
                 global_discovery: &[".agents/skills", ".codex/skills"],
-                project_install: ".agents/skills",
+                project_install: Some(".agents/skills"),
                 project_discovery: &[".agents/skills"],
             },
             ExpectedPaths {
@@ -755,7 +916,7 @@ mod tests {
                 icon: "openclaw",
                 global_install: ".openclaw/skills",
                 global_discovery: &[".openclaw/skills", ".agents/skills"],
-                project_install: "skills",
+                project_install: Some("skills"),
                 project_discovery: &["skills"],
             },
             ExpectedPaths {
@@ -763,7 +924,7 @@ mod tests {
                 icon: "gemini",
                 global_install: ".gemini/skills",
                 global_discovery: &[".gemini/skills", ".agents/skills"],
-                project_install: ".gemini/skills",
+                project_install: Some(".gemini/skills"),
                 project_discovery: &[".agents/skills", ".gemini/skills"],
             },
             ExpectedPaths {
@@ -771,7 +932,7 @@ mod tests {
                 icon: "cursor",
                 global_install: ".cursor/skills",
                 global_discovery: &[".cursor/skills"],
-                project_install: ".cursor/skills",
+                project_install: Some(".cursor/skills"),
                 project_discovery: &[".agents/skills", ".cursor/skills"],
             },
             ExpectedPaths {
@@ -779,7 +940,7 @@ mod tests {
                 icon: "opencode",
                 global_install: ".config/opencode/skills",
                 global_discovery: &[".config/opencode/skills"],
-                project_install: ".opencode/skills",
+                project_install: Some(".opencode/skills"),
                 project_discovery: &[".agents/skills", ".opencode/skills"],
             },
             ExpectedPaths {
@@ -787,7 +948,7 @@ mod tests {
                 icon: "copilot",
                 global_install: ".copilot/skills",
                 global_discovery: &[".copilot/skills"],
-                project_install: ".github/skills",
+                project_install: Some(".github/skills"),
                 project_discovery: &[".agents/skills", ".github/skills"],
             },
             ExpectedPaths {
@@ -801,7 +962,7 @@ mod tests {
                     ".codeium/windsurf-insiders/skills",
                     ".agents/skills",
                 ],
-                project_install: ".devin/skills",
+                project_install: Some(".devin/skills"),
                 project_discovery: &[".devin/skills"],
             },
             ExpectedPaths {
@@ -809,7 +970,7 @@ mod tests {
                 icon: "deepseek",
                 global_install: ".dsh/skills",
                 global_discovery: &[".dsh/skills", ".agents/skills"],
-                project_install: ".dsh/skills",
+                project_install: Some(".dsh/skills"),
                 project_discovery: &[".dsh/skills"],
             },
             ExpectedPaths {
@@ -817,7 +978,7 @@ mod tests {
                 icon: "zcode",
                 global_install: ".zcode/skills",
                 global_discovery: &[".zcode/skills", ".agents/skills"],
-                project_install: ".zcode/skills",
+                project_install: Some(".zcode/skills"),
                 project_discovery: &[".zcode/skills"],
             },
             ExpectedPaths {
@@ -825,8 +986,60 @@ mod tests {
                 icon: "kimi",
                 global_install: ".kimi-code/skills",
                 global_discovery: &[".kimi-code/skills", ".agents/skills"],
-                project_install: ".kimi-code/skills",
+                project_install: Some(".kimi-code/skills"),
                 project_discovery: &[".agents/skills", ".kimi-code/skills"],
+            },
+            ExpectedPaths {
+                name: "Grok Build",
+                icon: "grok",
+                global_install: ".grok/skills",
+                global_discovery: &[".grok/skills"],
+                project_install: Some(".grok/skills"),
+                project_discovery: &[".grok/skills"],
+            },
+            ExpectedPaths {
+                name: "Pi",
+                icon: "pi",
+                global_install: ".pi/agent/skills",
+                global_discovery: &[".pi/agent/skills", ".agents/skills"],
+                project_install: Some(".agents/skills"),
+                project_discovery: &[".agents/skills"],
+            },
+            ExpectedPaths {
+                name: "Oh My Pi",
+                icon: "omp",
+                global_install: ".omp/agent/skills",
+                global_discovery: &[".omp/agent/skills", ".agents/skills"],
+                project_install: Some(".agents/skills"),
+                project_discovery: &[".agents/skills"],
+            },
+            ExpectedPaths {
+                name: "Hermes Agent",
+                icon: "hermes",
+                global_install: ".hermes/skills",
+                global_discovery: &[".hermes/skills"],
+                project_install: Some(".hermes/skills"),
+                project_discovery: &[".agents/skills", ".hermes/skills"],
+            },
+            ExpectedPaths {
+                name: "CodeBuddy",
+                icon: "codebuddy",
+                global_install: ".codebuddy/skills",
+                global_discovery: &[".codebuddy/skills"],
+                project_install: Some(".codebuddy/skills"),
+                project_discovery: &[".codebuddy/skills"],
+            },
+            ExpectedPaths {
+                name: "Antigravity",
+                icon: "antigravity",
+                global_install: ".gemini/config/skills",
+                global_discovery: &[
+                    ".gemini/config/skills",
+                    ".gemini/antigravity/skills",
+                    ".gemini/antigravity-cli/skills",
+                ],
+                project_install: Some(".agents/skills"),
+                project_discovery: &[".agents/skills"],
             },
         ];
 
@@ -848,8 +1061,8 @@ mod tests {
                 assert!(discovery.iter().any(|root| root.ends_with(path)));
             }
             assert_eq!(
-                assistant.project_install_root(project).unwrap(),
-                project.join(expected.project_install)
+                assistant.project_install_root(project),
+                expected.project_install.map(|path| project.join(path))
             );
             let project_discovery = assistant
                 .project_discovery_roots(project)
