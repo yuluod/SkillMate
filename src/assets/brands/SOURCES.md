@@ -17,5 +17,11 @@
 | `deepseek.png` | DeepSeek Harness | [www.deepseek.com](https://www.deepseek.com/) 站点 `favicon.ico` 中的官方位图帧（仅做 ico 到 PNG 的格式转换） | 2026-10-23 |
 | `zcode.png` | ZCode | ZCode 桌面应用（`dev.zcode.app`）自带的 `Resources/icon.png` | 2026-10-23 |
 | `kimi.png` | Kimi Code | [www.kimi.com](https://www.kimi.com/) 站点声明的 `pwa-192.png` | 2026-10-23 |
+| `grok.svg` | Grok Build | 本仓库手绘的几何占位标（xAI 斜杠造型，待替换官方品牌资源） | 2026-12-03 |
+| `pi.svg` | Pi | 本仓库手绘的几何占位标（π 字形，待替换官方品牌资源） | 2026-12-03 |
+| `omp.svg` | Oh My Pi | 本仓库手绘的几何占位标（Ω 字形，待替换官方品牌资源） | 2026-12-03 |
+| `hermes.svg` | Hermes Agent | 本仓库手绘的几何占位标（H 字形，待替换官方品牌资源） | 2026-12-03 |
+| `codebuddy.svg` | CodeBuddy | 本仓库手绘的几何占位标（双 C 环，待替换官方品牌资源） | 2026-12-03 |
+| `antigravity.svg` | Antigravity | 本仓库手绘的几何占位标（行星与轨道，待替换官方品牌资源） | 2026-12-03 |
 
-更新资源时应保留官方文件的图形、比例和颜色，不进行重绘、变形或添加效果，并重新确认对应品牌的最新使用规范。
+更新资源时应保留官方文件的图形、比例和颜色，不进行重绘、变形或添加效果，并重新确认对应品牌的最新使用规范。占位标（上表标注「手绘」的条目）仅按品牌常用配色绘制几何形状，替换为官方资源时请连同本表条目一起更新。
