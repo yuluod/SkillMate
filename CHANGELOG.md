@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+### 新增
+
+- 新增 6 个 Agent 平台支持，平台总数达到 17 个：Grok Build（`~/.grok/skills`）、Pi（`~/.pi/agent/skills`，兼容共享 `~/.agents/skills`）、Oh My Pi（`~/.omp/agent/skills`）、Hermes Agent（`~/.hermes/skills`，项目级同时发现共享 `.agents/skills`）、CodeBuddy（`~/.codebuddy/skills`，覆盖 WorkBuddy Code）、Antigravity（全局 `~/.gemini/config/skills`，三发行版通用；项目级 `.agents/skills`）。目录约定均经各工具官方文档核实。
+
 ## [0.1.2] - 2026-11-14
 
 ### 变更
