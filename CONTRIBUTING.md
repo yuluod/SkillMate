@@ -42,6 +42,20 @@ Git 测试会创建多个本地仓库；资源紧张时可用 `-- --test-threads
 `src-tauri/gen/schemas/` 是 Tauri 自动生成的编辑器 schema，不纳入版本控制。
 首次运行 `pnpm dev` 或执行 Rust 构建后会生成，无需手工编辑。
 
+## Rust 工程边界
+
+`crates/skillmate-core` 负责业务规则、存储、操作协调和 CLI 命令逻辑，可独立测试，无需 Tauri。
+`src-tauri` 通过本地路径依赖调用 Core，负责桌面命令适配、后台调度、托盘和桌面及 CLI 的二进制入口。
+两者分别维护 `Cargo.lock`。在仓库根目录运行 `pnpm dev` 开发桌面应用，`pnpm build` 打包，
+`pnpm rust:test` 验证两个 Rust 工程，`pnpm rust:test:core` 单独验证业务逻辑。
+
+### 使用 Core 接口
+
+- 需要数据库的操作会在进程内首次使用时完成初始化。`AppState::open()` 用于严格启动，桌面端使用 `AppState::initialize()` 保留受限启动能力。初始化失败会保留到进程退出，修复数据目录后需要重启。只读诊断直接调用 `doctor()`，避免提前执行数据库迁移和事务恢复。
+- `list_library_skills()` 返回全部库内容，`get_library_skills()` 只返回尚未分配的内容。
+- 安装时用 `preview_install_skill` 生成预览，确认后用同一组选项的 `with_plan` 携带令牌，调用 `try_install_skill`。调用方既要处理 `Err`，也要检查 `InstallResult.success`。`install_skill` 保留桌面端原有的返回格式。
+- 对外类型从 `skillmate_core` 根模块导入。新增接口时补充 `crates/skillmate-core/tests/` 下的外部调用测试，涉及真实目录时应隔离用户数据。
+
 ## 构建产物清理
 
 Rust 构建产物会持续累积。安装 `cargo-sweep` 后执行：
@@ -59,6 +73,9 @@ pnpm rust:sweep
 ```bash
 pnpm frontend:test
 pnpm frontend:build
+cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check
+cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings
+cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
