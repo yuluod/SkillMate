@@ -69,7 +69,12 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: |
+            src-tauri -> target
+            crates/skillmate-core -> target
+
+      - name: Run Rust tests Core
+        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
@@ -90,7 +95,12 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: |
+            src-tauri -> target
+            crates/skillmate-core -> target
+
+      - name: Run Rust tests Core
+        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
@@ -123,7 +133,12 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: |
+            src-tauri -> target
+            crates/skillmate-core -> target
+
+      - name: Run Rust tests Core
+        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked

@@ -116,13 +116,24 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: |
+            src-tauri -> target
+            crates/skillmate-core -> target
+
+      - name: Check formatting Core
+        run: cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check
 
       - name: Check formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
+      - name: Run Clippy Core
+        run: cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings
+
       - name: Run Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Run tests Core
+        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
       - name: Run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
@@ -149,8 +160,13 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: |
+            src-tauri -> target
+            crates/skillmate-core -> target
           key: ${{ matrix.name }}
+
+      - name: Run tests Core
+        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
       - name: Run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast

@@ -297,6 +297,12 @@ test("普通 CI 必须覆盖前端、格式、Clippy 和 Rust 测试", () => {
   assert.match(workflow, /macos-15/);
   assert.ok(platformTestStart >= 0, "普通 CI 必须包含跨平台测试 job");
   const platformTest = workflow.slice(platformTestStart);
+  const coreTest = "cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast";
+  assert.ok(workflow.slice(0, platformTestStart).includes(coreTest));
+  assert.ok(platformTest.includes(coreTest));
+  assert.ok(workflow.includes("cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check"));
+  assert.ok(workflow.includes("cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings"));
+  assert.equal(readText(".github/workflows/release.yml").split(coreTest).length - 1, 3);
   assert.match(platformTest, /cargo test --manifest-path src-tauri\/Cargo\.toml --locked --no-fail-fast/);
   assert.match(workflow, /cargo fmt --manifest-path src-tauri\/Cargo\.toml -- --check/);
   assert.match(workflow, /cargo clippy --manifest-path src-tauri\/Cargo\.toml --all-targets --locked -- -D warnings/);
