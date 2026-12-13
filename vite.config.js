@@ -8,9 +8,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: {
-      // Cargo frequently locks .pdb/.exe files while compiling on Windows.
-      // They are not frontend inputs, so Vite should never watch them.
-      ignored: /src-tauri[\\/]target[\\/]/
+      // 避免 Vite 监听两个 Rust 工程的产物，尤其是 Windows 编译时锁定的文件。
+      ignored: /(?:src-tauri|crates[\\/]skillmate-core)[\\/]target[\\/]/
     }
   }
 });
