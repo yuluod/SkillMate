@@ -72,19 +72,27 @@ fn fixture(
         Ok(&policy),
     );
     assert!(preview.can_apply, "{}", preview.message);
-    let result = install_skill_exclusive(
-        &db,
-        InstallSkillRequest {
-            package: source,
-            source: "git".into(),
-            assistant_name: String::new(),
-            install_mode: Some("library".into()),
-            project_path: None,
-            selected_skill_paths: None,
-            preferred_skill_id: None,
-            plan_token: Some(preview.plan_token),
+    let count = std::rc::Rc::new(std::cell::Cell::new(0));
+    let observed = count.clone();
+    let result = skill_install::observe_git_preparations(
+        move || observed.set(observed.get() + 1),
+        || {
+            install_skill_exclusive(
+                &db,
+                InstallSkillRequest {
+                    package: source,
+                    source: "git".into(),
+                    assistant_name: String::new(),
+                    install_mode: Some("library".into()),
+                    project_path: None,
+                    selected_skill_paths: None,
+                    preferred_skill_id: None,
+                    plan_token: Some(preview.plan_token),
+                },
+            )
         },
     );
+    assert_eq!(count.get(), 1, "计划校验与安装应复用同一份检出");
     assert!(result.success, "{}: {}", result.message, result.output);
     (db, root, repo, library.join("writer"), guard)
 }
