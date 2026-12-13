@@ -1,19 +1,6 @@
-use crate::install_policy::load_install_policy;
-use crate::operation_coordinator::{
-    check_skill_updates, initialize_managed_database, run_exclusive_operation,
-    run_readonly_operation,
-};
-use crate::project_inspection::inspect_project_skills;
-use crate::skill_adoption;
-use crate::skill_inventory::{collect_known_skill_paths, scan_all_assistants};
-use crate::skill_library::scan_library_skills;
-use crate::skill_orchestration::{apply_manifest_with_plan, preview_manifest};
-use crate::skillmate_manifest::{read_skillmate_manifest, SkillMateManifestPreview};
-use crate::{
-    build_install_request_preview, install_skill_exclusive, InstallPreviewRequest,
-    InstallSkillRequest,
-};
+use crate::{InstallPreviewOptions, InstallResult, SkillMateManifestPreview};
 use serde::Serialize;
+#[cfg(test)]
 use std::path::PathBuf;
 
 const USAGE: &str = "SkillMate CLI\n\n用法:\n  skillmate-cli scan [--json]\n  skillmate-cli list [--json]\n  skillmate-cli project <项目目录> [--json]\n  skillmate-cli doctor [--json]\n  skillmate-cli add <来源> [--source git|local|claude_marketplace] [--skill <相对路径>]... [--plan-token <令牌>] [--json]\n  skillmate-cli enable <统一库Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]\n  skillmate-cli adopt <Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]\n  skillmate-cli maintain [--json]\n  skillmate-cli library [--set <绝对路径>] [--json]\n  skillmate-cli agent-skill [--install <目录>]\n  skillmate-cli plan <skillmate.toml> [--json]\n  skillmate-cli verify <skillmate.toml> [--json]\n  skillmate-cli apply <skillmate.toml> --plan-token <令牌> [--json]\n\nadd、enable、adopt 和 apply 不带 --plan-token 时只输出计划。确认后使用计划令牌重新执行。\ndoctor 只读自检：退出码 0 健康、1 有告警、2 有错误。";
@@ -54,12 +41,12 @@ pub fn run(args: Vec<String>) -> Result<i32, String> {
         return Ok(0);
     }
     let options = parse_options(&args[1..])?;
-    // doctor 全程只读：不走 initialize_database 的恢复、迁移与安装清理，
+    // doctor 全程只读：不走数据库初始化的恢复、迁移与安装清理，
     // 否则会在生成报告前先抹掉正要诊断的断链与登记。
     if command == "doctor" {
         return run_doctor(options);
     }
-    initialize_database()?;
+    crate::runtime::ensure_database()?;
     match command {
         "scan" => run_scan(options),
         "list" => run_list(options),
@@ -134,17 +121,9 @@ fn option_value(args: &[String], index: &mut usize, name: &str) -> Result<String
         .ok_or_else(|| format!("{name} 缺少参数值"))
 }
 
-fn initialize_database() -> Result<(), String> {
-    let (_, report) = initialize_managed_database()?;
-    for warning in report.warnings {
-        eprintln!("{warning}");
-    }
-    Ok(())
-}
-
 fn run_scan(options: CommandOptions) -> Result<(), String> {
     ensure_positional_count(&options, 0, "scan")?;
-    let assistants = run_exclusive_operation(scan_all_assistants)?;
+    let assistants = crate::get_all_assistants()?;
     if options.json {
         print_json(&assistants)
     } else {
@@ -178,7 +157,7 @@ fn run_scan(options: CommandOptions) -> Result<(), String> {
 
 fn run_list(options: CommandOptions) -> Result<(), String> {
     ensure_positional_count(&options, 0, "list")?;
-    let skills = run_exclusive_operation(scan_library_skills)?;
+    let skills = crate::list_library_skills()?;
     if options.json {
         print_json(&skills)
     } else {
@@ -192,8 +171,7 @@ fn run_list(options: CommandOptions) -> Result<(), String> {
 
 fn run_project(options: CommandOptions) -> Result<(), String> {
     ensure_positional_count(&options, 1, "project")?;
-    let path = crate::app_core::expand_path(&options.positional[0]);
-    let inspection = run_exclusive_operation(|db| inspect_project_skills(db, &path))?;
+    let inspection = crate::inspect_project(options.positional[0].clone())?;
     if options.json {
         print_json(&inspection)
     } else {
@@ -264,49 +242,22 @@ fn run_install_command(
     mode: String,
     project: Option<String>,
 ) -> Result<(), String> {
-    let selected_skills =
-        (!options.selected_skills.is_empty()).then_some(options.selected_skills.clone());
-    let preview = run_exclusive_operation(|db| {
-        let policy = load_install_policy(db);
-        Ok(build_install_request_preview(
-            db,
-            InstallPreviewRequest {
-                package: &package,
-                source: &source,
-                assistant_name: &assistant,
-                mode: &mode,
-                project_path: project.as_deref(),
-                selected_skill_paths: selected_skills.as_deref(),
-                preferred_skill_id: None,
-            },
-            policy.as_ref().map_err(Clone::clone),
-        ))
-    })?;
-    if options.plan_token.is_none() {
-        return print_install_preview(&preview, options.json);
-    }
-    let result = run_exclusive_operation(|db| {
-        Ok(install_skill_exclusive(
-            db,
-            InstallSkillRequest {
-                package,
-                source,
-                assistant_name: assistant,
-                install_mode: Some(mode),
-                project_path: project,
-                selected_skill_paths: selected_skills,
-                preferred_skill_id: None,
-                plan_token: options.plan_token,
-            },
-        ))
-    })?;
-    if options.json {
-        print_json(&result)
-    } else if result.success {
-        println!("{}", result.message);
-        Ok(())
-    } else {
-        Err(format!("{}：{}", result.message, result.output))
+    let request = InstallPreviewOptions {
+        package,
+        source,
+        assistant_name: assistant,
+        install_mode: Some(mode),
+        project_path: project,
+        selected_skill_paths: (!options.selected_skills.is_empty())
+            .then_some(options.selected_skills),
+        preferred_skill_id: None,
+    };
+    match options.plan_token {
+        None => print_install_preview(&crate::preview_install_skill(request)?, options.json),
+        Some(token) => print_install_result(
+            crate::try_install_skill(request.with_plan(token))?,
+            options.json,
+        ),
     }
 }
 
@@ -317,27 +268,16 @@ fn run_adopt(options: CommandOptions) -> Result<(), String> {
         .clone()
         .ok_or_else(|| "adopt 必须提供 --assistant".to_string())?;
     let path = options.positional[0].clone();
-    if options.plan_token.is_none() {
-        let preview = run_exclusive_operation(|db| {
-            Ok(skill_adoption::preview_adopt_skill(
-                db,
-                &path,
-                &assistant,
-                options.project.as_deref(),
-            ))
-        })?;
+    let Some(token) = options.plan_token else {
+        let preview = crate::preview_adopt_skill(path, assistant, options.project)?;
         return print_install_preview(&preview, options.json);
-    }
-    let result = run_exclusive_operation(|db| {
-        Ok(skill_adoption::adopt_skill(
-            db,
-            path,
-            assistant,
-            options.project,
-            options.plan_token,
-        ))
-    })?;
-    if options.json {
+    };
+    let result = crate::adopt_skill(path, assistant, options.project, Some(token))?;
+    print_install_result(result, options.json)
+}
+
+fn print_install_result(result: InstallResult, json: bool) -> Result<(), String> {
+    if json {
         print_json(&result)
     } else if result.success {
         println!("{}", result.message);
@@ -349,11 +289,7 @@ fn run_adopt(options: CommandOptions) -> Result<(), String> {
 
 fn run_maintain(options: CommandOptions) -> Result<(), String> {
     ensure_positional_count(&options, 0, "maintain")?;
-    let paths = run_exclusive_operation(collect_known_skill_paths)?
-        .into_iter()
-        .map(PathBuf::from)
-        .collect::<Vec<_>>();
-    let results = check_skill_updates(&paths, true)?;
+    let results = crate::check_known_skills()?;
     if options.json {
         let output = results
             .into_iter()
@@ -377,14 +313,12 @@ fn run_maintain(options: CommandOptions) -> Result<(), String> {
 /// 只读健康自检：与写操作共用并发锁，但不做事务恢复、指纹迁移与
 /// 安装清理等维护写；退出码 0 健康 / 1 有告警 / 2 有错误。
 fn run_doctor(options: CommandOptions) -> Result<i32, String> {
-    run_doctor_with(options, || {
-        run_readonly_operation(crate::skill_doctor::collect_doctor_report)
-    })
+    run_doctor_with(options, crate::doctor)
 }
 
 fn run_doctor_with<F>(options: CommandOptions, collect: F) -> Result<i32, String>
 where
-    F: FnOnce() -> Result<crate::skill_doctor::DoctorReport, String>,
+    F: FnOnce() -> Result<crate::DoctorReport, String>,
 {
     ensure_positional_count(&options, 0, "doctor")?;
     let report = collect()?;
@@ -425,10 +359,10 @@ where
 
 fn run_library(options: CommandOptions) -> Result<(), String> {
     ensure_positional_count(&options, 0, "library")?;
-    let settings = if let Some(path) = options.set.as_deref() {
-        run_exclusive_operation(|db| crate::library_config::set_library_root(db, path))?
+    let settings = if let Some(path) = options.set {
+        crate::set_library_root(path)?
     } else {
-        crate::library_config::get_library_settings()?
+        crate::get_library_settings()?
     };
     if options.json {
         print_json(&settings)
@@ -457,10 +391,7 @@ fn run_agent_skill(options: CommandOptions) -> Result<(), String> {
     Ok(())
 }
 
-fn print_install_preview(
-    preview: &crate::skill_install::InstallPreview,
-    json: bool,
-) -> Result<(), String> {
+fn print_install_preview(preview: &crate::InstallPreview, json: bool) -> Result<(), String> {
     if json {
         print_json(preview)
     } else {
@@ -484,9 +415,7 @@ fn run_plan(options: CommandOptions, verify_only: bool) -> Result<(), String> {
     if options.plan_token.is_some() {
         return Err("plan 和 verify 不接受 --plan-token".to_string());
     }
-    let manifest_path = PathBuf::from(&options.positional[0]);
-    let manifest = read_skillmate_manifest(&manifest_path)?;
-    let preview = run_exclusive_operation(|db| preview_manifest(db, &manifest))?;
+    let preview = crate::preview_apply_skillmate_manifest(options.positional[0].clone())?;
     if options.json {
         print_json(&preview)?;
     } else {
@@ -508,9 +437,7 @@ fn run_apply(options: CommandOptions) -> Result<(), String> {
         .plan_token
         .as_deref()
         .ok_or_else(|| "apply 必须提供 plan 命令生成的 --plan-token".to_string())?;
-    let manifest = read_skillmate_manifest(&options.positional[0])?;
-    let summary =
-        run_exclusive_operation(|db| apply_manifest_with_plan(db, &manifest, Some(token)))?;
+    let summary = crate::apply_manifest_summary(&options.positional[0], Some(token))?;
     let output = ApplyOutput {
         success: true,
         installed: summary.installed,

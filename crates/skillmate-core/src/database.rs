@@ -3,11 +3,9 @@ use rusqlite::OptionalExtension;
 use rusqlite::{params, Connection, OpenFlags};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::time::Duration;
 
 const DB_SCHEMA_VERSION: i64 = 9;
-static DATABASE_INITIALIZATION_ERROR: OnceLock<String> = OnceLock::new();
 
 #[derive(Clone, Copy)]
 pub enum PathColumn {
@@ -97,9 +95,6 @@ pub fn create_db_connection() -> Result<Connection, String> {
 }
 
 pub fn open_db_connection() -> Result<Connection, String> {
-    if let Some(error) = database_initialization_error() {
-        return Err(error.to_string());
-    }
     open_db_connection_unchecked()
 }
 
@@ -152,17 +147,7 @@ pub(crate) fn open_readonly_db_connection_at(path: &Path) -> Result<Connection, 
     Ok(connection)
 }
 
-pub fn remember_database_initialization_error(error: &str) -> String {
-    DATABASE_INITIALIZATION_ERROR
-        .get_or_init(|| database_initialization_message(error))
-        .clone()
-}
-
-pub fn database_initialization_error() -> Option<&'static str> {
-    DATABASE_INITIALIZATION_ERROR.get().map(String::as_str)
-}
-
-fn database_initialization_message(error: &str) -> String {
+pub(crate) fn database_initialization_message(error: &str) -> String {
     format!(
         "数据库初始化失败：{}。SkillMate 已在受限模式启动，请修复数据目录后重启应用",
         error

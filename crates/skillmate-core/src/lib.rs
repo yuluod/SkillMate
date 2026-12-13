@@ -1,3 +1,7 @@
+//! 同步业务接口。需要数据库的操作首次调用时自动初始化，诊断命令始终只读。
+//! 长期运行的客户端用 `AppState::open` 检查启动结果，并在后台线程执行阻塞操作。
+#![deny(unnameable_types)]
+
 mod app_core;
 mod claude_marketplace;
 pub mod cli;
@@ -5,6 +9,7 @@ mod database;
 mod finding_review;
 mod git_backup;
 mod install_policy;
+mod installation;
 mod library_config;
 mod library_manifest;
 mod managed_installation;
@@ -14,6 +19,7 @@ mod operation_coordinator;
 mod operation_plan;
 mod organization_commands;
 mod project_inspection;
+mod runtime;
 mod scenario_manifest;
 mod skill_adoption;
 mod skill_doctor;
@@ -38,49 +44,61 @@ mod skillmate_manifest;
 mod update_preview;
 
 pub use git_backup::GitBackup;
-pub use install_policy::InstallPolicyConfig;
+pub use install_policy::{InstallPolicyConfig, InstallPolicyDecision, InstallPolicyFinding};
 pub use library_config::LibrarySettings;
 pub use library_manifest::ImportPreview;
-pub use market::MarketSearchResponse;
-pub use project_inspection::ProjectInspection;
+pub use market::{MarketSearchResponse, MarketSkill};
+pub use project_inspection::{ProjectAssistantInspection, ProjectInspection, ProjectSkillEntry};
+pub use runtime::AppState;
 pub use scenario_manifest::ScenarioManifestPreview;
-pub use skill_drift::DriftSyncPreview;
-pub use skill_install::{InstallPreview, InstallResult};
+pub use skill_doctor::{DoctorFinding, DoctorReport, DoctorSummary};
+pub use skill_drift::{DriftSyncAction, DriftSyncConflict, DriftSyncPreview};
+pub use skill_install::{InstallPreview, InstallResult, PreviewAction, PreviewConflict};
 pub use skill_install_source::InstallDetection;
 pub use skill_model::{
-    AIAssistant, ProjectSkillTargetPreview, Skill, SkillInventoryFields, SkillOriginFields,
-    SkillScanDiagnostic, SkillStructureFields,
+    AIAssistant, ProjectSkillTargetPreview, Skill, SkillDescriptor, SkillInventoryFields,
+    SkillOriginFields, SkillScanDiagnostic, SkillStructureFields,
 };
-pub use skill_profile::{SkillSetProfilePreview, SkillSetProfileStore};
+pub use skill_orchestration::ManifestApplySummary;
+pub use skill_package::{DetectedSkill, PackageDetection};
+pub use skill_profile::{
+    SkillSetProfile, SkillSetProfileDiff, SkillSetProfileIssue, SkillSetProfilePreview,
+    SkillSetProfileStore,
+};
 pub use skill_snapshot::SkillSnapshot;
-pub use skill_structure::SkillValidationReport;
+pub use skill_structure::{
+    SkillBodyMatch, SkillValidationCheck, SkillValidationReport, SuspiciousFinding,
+};
 pub use skill_template::SkillDraftValidation;
 pub use skill_trash::TrashReceipt;
-pub use skillmate_manifest::SkillMateManifestPreview;
-pub use update_preview::UpdatePreview;
-
-use app_core::{
-    assistant_root_by_name, expand_path, managed_skill_roots, now_ms, project_skill_root_by_name,
+pub use skillmate_manifest::{
+    SkillMateManifestAction, SkillMateManifestConflict, SkillMateManifestIssue,
+    SkillMateManifestPreview,
 };
-use database::{database_initialization_error, remember_database_initialization_error};
+pub use update_preview::{FileChange, UpdateImpact, UpdatePreview};
 
-use install_policy::{
-    evaluate_install_policy, load_install_policy, policy_failure_decision, save_install_policy,
-    InstallPolicyInput,
+use app_core::{expand_path, managed_skill_roots, now_ms, project_skill_root_by_name};
+use runtime::lock_app_db;
+
+use install_policy::{load_install_policy, save_install_policy};
+
+use installation::{
+    apply_policy_to_preview, finalize_library_install_registration, rollback_install_result,
 };
-
+pub use installation::{
+    install_skill, preview_install_skill, try_install_skill, InstallPreviewOptions,
+    InstallSkillRequest,
+};
 use library_manifest::{
     build_library_export, merge_imported_library, preview_imported_library, read_library_export,
     write_library_export,
 };
 use managed_installation::{
     cleanup_skill_metadata, find_managed_installation, is_explicitly_managed,
-    list_managed_installations, record_managed_path, refresh_managed_installation,
-    verify_managed_content_unchanged,
+    list_managed_installations, verify_managed_content_unchanged,
 };
 use operation_coordinator::{
-    check_skill_update, check_skill_updates, initialize_managed_database, is_known_skill_path,
-    run_exclusive_operation,
+    check_skill_update, check_skill_updates, is_known_skill_path, run_exclusive_operation,
 };
 use operation_plan::verify_operation_plan;
 pub use organization_commands::{
@@ -95,55 +113,24 @@ use scenario_manifest::{
     read_scenario_manifest, write_scenario_manifest,
 };
 use serde::Serialize;
-use skill_install::{
-    install_selected_local_package_at_digest, installable_content_fingerprint,
-    preview_selected_local_install_source, seal_install_preview, PreparedGitInstall,
-};
-use skill_install_source::{
-    detect_install_source_rules, install_target_name, is_git_install_source,
-};
+use skill_install::seal_install_preview;
+use skill_install_source::detect_install_source_rules;
 use skill_inventory::{collect_known_skill_paths, scan_all_assistants};
-use skill_library::{
-    add_deployment_to_preview, copy_origin_to_deployment, deploy_library_skill,
-    is_library_skill_path, library_root, library_skill_id, register_deployment,
-    register_library_skill, resolve_library_path, reuse_library_preview,
-    scan_unassigned_library_skills,
-};
+use skill_library::{resolve_library_path, scan_unassigned_library_skills};
 use skill_orchestration::{
     apply_manifest_with_plan, apply_profile_with_plan, build_current_manifest,
     build_project_manifest, preview_manifest, preview_profile, rollback_profile,
     save_current_profile,
 };
-use skill_origin::{
-    save_installed_git_meta as save_git_origin_meta,
-    save_installed_local_meta as save_local_origin_meta, sync_info_json,
-};
-use skill_package::PackageDetection;
+use skill_origin::sync_info_json;
+
 use skill_profile::read_skill_profiles;
 use skill_reconcile::ReconcileTransaction;
 use skill_structure::validate_skill_structure;
-use skill_structure::{read_skill_preview, search_skill_body, SkillBodyMatch, SkillStructureInfo};
+use skill_structure::{read_skill_preview, search_skill_body, SkillStructureInfo};
 use skillmate_manifest::{read_skillmate_manifest, write_skillmate_manifest};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
-pub struct AppState {
-    db: Option<Mutex<Connection>>,
-    trash: Mutex<skill_trash::SkillTrash>,
-}
-
-pub(crate) fn lock_app_db<'a>(state: &'a AppState) -> Result<MutexGuard<'a, Connection>, String> {
-    state
-        .db
-        .as_ref()
-        .ok_or_else(|| {
-            database_initialization_error()
-                .unwrap_or("数据库不可用，请重启应用后重试")
-                .to_string()
-        })?
-        .lock()
-        .map_err(|_| "数据库连接已中毒，请重启应用后重试".to_string())
-}
 
 pub fn export_library(path: String) -> Result<String, String> {
     run_exclusive_operation(|db| {
@@ -275,10 +262,15 @@ pub fn apply_skillmate_manifest(
     path: String,
     plan_token: Option<String>,
 ) -> Result<String, String> {
+    Ok(apply_manifest_summary(&path, plan_token.as_deref())?.message("manifest"))
+}
+
+pub fn apply_manifest_summary(
+    path: &str,
+    plan_token: Option<&str>,
+) -> Result<ManifestApplySummary, String> {
     let manifest = read_skillmate_manifest(expand_path(path.trim()))?;
-    run_exclusive_operation(|db| {
-        Ok(apply_manifest_with_plan(db, &manifest, plan_token.as_deref())?.message("manifest"))
-    })
+    run_exclusive_operation(|db| apply_manifest_with_plan(db, &manifest, plan_token))
 }
 
 pub fn get_skill_profiles() -> Result<SkillSetProfileStore, String> {
@@ -311,6 +303,25 @@ pub fn get_all_assistants() -> Result<Vec<AIAssistant>, String> {
     run_exclusive_operation(scan_all_assistants)
 }
 
+/// 只读诊断，不创建目录，不执行启动维护。
+pub fn doctor() -> Result<DoctorReport, String> {
+    operation_coordinator::run_readonly_operation(skill_doctor::collect_doctor_report)
+}
+
+fn check_known_skills() -> Result<Vec<operation_coordinator::SkillCheckResult>, String> {
+    let paths = run_exclusive_operation(collect_known_skill_paths)?
+        .into_iter()
+        .map(PathBuf::from)
+        .collect::<Vec<_>>();
+    check_skill_updates(&paths, true)
+}
+
+/// 返回完整统一库，包括已经启用的 Skill。
+pub fn list_library_skills() -> Result<Vec<Skill>, String> {
+    run_exclusive_operation(skill_library::scan_library_skills)
+}
+
+/// 仅返回尚未分配到平台的 Skill。
 pub fn get_library_skills() -> Result<Vec<Skill>, String> {
     run_exclusive_operation(scan_unassigned_library_skills)
 }
@@ -457,786 +468,6 @@ pub fn review_suspicious_finding(
     })
 }
 
-pub fn preview_install_skill(options: InstallPreviewOptions) -> Result<InstallPreview, String> {
-    let InstallPreviewOptions {
-        package,
-        source,
-        assistant_name,
-        install_mode,
-        project_path,
-        selected_skill_paths,
-        preferred_skill_id,
-    } = options;
-    // git 源的克隆与内容检测不访问数据库，先在跨进程操作锁外完成；
-    // 慢网络下的预览不再长期持有操作锁阻塞其他窗口与 CLI。
-    // 市场来源只解析一次：解析结果同时决定预取并传入构建器复用，
-    // 避免 marketplace.json 在两次解析之间变化导致预取克隆与预览包不一致。
-    let resolved_marketplace = if source == "claude_marketplace" {
-        Some(claude_marketplace::resolve_plugin_source(&package))
-    } else {
-        None
-    };
-    let prepare_source = match &resolved_marketplace {
-        Some(Ok((_, resolved))) => resolved.clone(),
-        Some(Err(_)) | None => source.clone(),
-    };
-    let task_prepared_git = if is_git_install_source(&prepare_source) {
-        let prepare_package = match &resolved_marketplace {
-            Some(Ok((resolved_package, _))) => resolved_package.clone(),
-            _ => package.clone(),
-        };
-
-        Some(PreparedGitInstall::prepare_selected(
-            &prepare_package,
-            selected_skill_paths.as_deref(),
-            preferred_skill_id.as_deref(),
-        ))
-    } else {
-        None
-    };
-    let mode = install_mode.as_deref().unwrap_or("copy");
-    run_exclusive_operation(|db| {
-        let policy = load_install_policy(db);
-        Ok(build_install_request_preview_with_prepared(
-            db,
-            InstallPreviewRequest {
-                package: &package,
-                source: &source,
-                assistant_name: &assistant_name,
-                mode,
-                project_path: project_path.as_deref(),
-                selected_skill_paths: selected_skill_paths.as_deref(),
-                preferred_skill_id: preferred_skill_id.as_deref(),
-            },
-            policy.as_ref().map_err(Clone::clone),
-            task_prepared_git,
-            resolved_marketplace,
-        ))
-    })
-}
-
-struct InstallPreviewRequest<'a> {
-    package: &'a str,
-    source: &'a str,
-    assistant_name: &'a str,
-    mode: &'a str,
-    project_path: Option<&'a str>,
-    selected_skill_paths: Option<&'a [String]>,
-    preferred_skill_id: Option<&'a str>,
-}
-
-fn build_install_request_preview(
-    db: &Connection,
-    request: InstallPreviewRequest<'_>,
-    policy: Result<&InstallPolicyConfig, String>,
-) -> InstallPreview {
-    build_install_request_preview_with_prepared(db, request, policy, None, None)
-}
-
-/// `prepared_git` 允许调用方在操作锁外提前完成 git 克隆与检测，
-/// `resolved_marketplace` 允许调用方复用锁外的市场来源解析；
-/// 传 `None` 时在锁内自行准备（CLI 与测试沿用原路径）。
-#[allow(clippy::too_many_arguments)]
-fn build_install_request_preview_with_prepared(
-    db: &Connection,
-    request: InstallPreviewRequest<'_>,
-    policy: Result<&InstallPolicyConfig, String>,
-    prepared_git: Option<Result<PreparedGitInstall, String>>,
-    resolved_marketplace: Option<Result<(String, String), String>>,
-) -> InstallPreview {
-    let InstallPreviewRequest {
-        package,
-        source,
-        assistant_name,
-        mode,
-        project_path,
-        selected_skill_paths,
-        preferred_skill_id,
-    } = request;
-    let resolved_package;
-    let resolved_source;
-    let (package, source) = if source == "claude_marketplace" {
-        match resolved_marketplace
-            .unwrap_or_else(|| claude_marketplace::resolve_plugin_source(package))
-        {
-            Ok((package_value, source_value)) => {
-                resolved_package = package_value;
-                resolved_source = source_value;
-                (resolved_package.as_str(), resolved_source.as_str())
-            }
-            Err(error) => {
-                return finalize_install_request_preview(
-                    mark_reviewed_findings(
-                        db,
-                        install_preview_error(error, source.to_string(), String::new()),
-                    ),
-                    package,
-                    source,
-                    assistant_name,
-                    mode,
-                    project_path,
-                    policy,
-                );
-            }
-        }
-    } else {
-        (package, source)
-    };
-    let deployment_root = if mode == "library" {
-        None
-    } else {
-        match install_target_root(assistant_name, mode, project_path) {
-            Ok(path) => Some(path),
-            Err(err) => {
-                return finalize_install_request_preview(
-                    mark_reviewed_findings(
-                        db,
-                        install_preview_error(err, source.to_string(), String::new()),
-                    ),
-                    package,
-                    source,
-                    assistant_name,
-                    mode,
-                    project_path,
-                    policy,
-                );
-            }
-        }
-    };
-    let library_root = match library_root() {
-        Ok(path) => path,
-        Err(error) => {
-            return finalize_install_request_preview(
-                mark_reviewed_findings(
-                    db,
-                    install_preview_error(error, source.to_string(), String::new()),
-                ),
-                package,
-                source,
-                assistant_name,
-                mode,
-                project_path,
-                policy,
-            );
-        }
-    };
-    let preview = if is_git_install_source(source) {
-        let skill_name = install_target_name(package, source).unwrap_or_default();
-        let prepared = match prepared_git {
-            Some(result) => result,
-            None => PreparedGitInstall::prepare_selected(
-                package,
-                selected_skill_paths,
-                preferred_skill_id,
-            ),
-        };
-        match prepared {
-            Ok(prepared) => prepared.preview(&library_root, &skill_name),
-            Err(error) => {
-                let mut preview = install_preview_error(
-                    error,
-                    "git".to_string(),
-                    library_root.join(&skill_name).to_string_lossy().to_string(),
-                );
-                preview.target_name = skill_name;
-                preview
-            }
-        }
-    } else {
-        let preview =
-            preview_selected_local_install_source(package, &library_root, selected_skill_paths);
-        if source == "local" && is_library_skill_path(&expand_path(package.trim())) {
-            reuse_library_preview(db, preview)
-        } else {
-            preview
-        }
-    };
-    let preview = if let Some(deployment_root) = deployment_root.as_deref() {
-        let scope = if mode == "symlink" {
-            "project"
-        } else {
-            "global"
-        };
-        add_deployment_to_preview(db, preview, deployment_root, assistant_name, scope, false)
-    } else {
-        library_only_preview(preview)
-    };
-    finalize_install_request_preview(
-        mark_reviewed_findings(db, preview),
-        package,
-        source,
-        assistant_name,
-        mode,
-        project_path,
-        policy,
-    )
-}
-
-fn library_only_preview(mut preview: InstallPreview) -> InstallPreview {
-    if preview.can_apply {
-        preview.message = format!(
-            "将 {} 个 Skill 添加到 SkillMate 库",
-            preview.package_detection.detected_skills.len()
-        );
-    }
-    preview
-}
-
-/// 「已审阅」是展示态：逐条标记 findings，全部审阅后摘除提醒代码，
-/// 减少重复打扰。findings 本身不进计划令牌（见 seal_install_preview）。
-fn mark_reviewed_findings(db: &Connection, mut preview: InstallPreview) -> InstallPreview {
-    for skill in &mut preview.package_detection.detected_skills {
-        let _ = crate::finding_review::apply_review_state(db, &mut skill.suspicious_instructions);
-    }
-    if crate::finding_review::apply_review_state(db, &mut preview.suspicious_instructions)
-        .map(|pending| !pending)
-        .unwrap_or(false)
-    {
-        preview
-            .structure_warnings
-            .retain(|code| code != "suspicious_instructions");
-    }
-    preview
-}
-
-fn finalize_install_request_preview(
-    mut preview: InstallPreview,
-    package: &str,
-    source: &str,
-    assistant_name: &str,
-    mode: &str,
-    project_path: Option<&str>,
-    policy: Result<&InstallPolicyConfig, String>,
-) -> InstallPreview {
-    apply_policy_to_preview(&mut preview, package, source, policy);
-    seal_install_preview(preview, package, assistant_name, mode, project_path)
-}
-
-pub(crate) fn apply_policy_to_preview(
-    preview: &mut InstallPreview,
-    package: &str,
-    source: &str,
-    policy: Result<&InstallPolicyConfig, String>,
-) {
-    let mut warnings = preview.structure_warnings.clone();
-    warnings.extend(preview.package_detection.warnings.iter().cloned());
-    for skill in &preview.package_detection.detected_skills {
-        warnings.extend(skill.warnings.iter().cloned());
-    }
-    warnings.sort();
-    warnings.dedup();
-    let decision = match policy {
-        Ok(policy) => evaluate_install_policy(
-            policy,
-            InstallPolicyInput {
-                source_kind: source,
-                source: package.trim(),
-                structure_status: &preview.structure_status,
-                warnings: &warnings,
-            },
-        ),
-        Err(error) => policy_failure_decision(format!("无法读取安装策略: {error}")),
-    };
-    if !decision.allowed {
-        preview.can_install = false;
-        preview.can_apply = false;
-        preview.message = decision.message.clone();
-        if !preview
-            .conflicts
-            .iter()
-            .any(|conflict| conflict.reason == "install_policy_blocked")
-        {
-            preview.conflicts.push(skill_install::PreviewConflict {
-                target: preview.target_path.clone(),
-                reason: "install_policy_blocked".to_string(),
-            });
-        }
-    }
-    preview.install_policy = decision;
-}
-
-#[derive(Clone)]
-pub struct InstallPreviewOptions {
-    pub package: String,
-    pub source: String,
-    pub assistant_name: String,
-    pub install_mode: Option<String>,
-    pub project_path: Option<String>,
-    pub selected_skill_paths: Option<Vec<String>>,
-    pub preferred_skill_id: Option<String>,
-}
-
-impl InstallPreviewOptions {
-    pub fn failed_preview(&self, error: String) -> InstallPreview {
-        finalize_install_request_preview(
-            install_preview_error(
-                format!("无法生成安装预览: {error}"),
-                self.source.clone(),
-                String::new(),
-            ),
-            &self.package,
-            &self.source,
-            &self.assistant_name,
-            self.install_mode.as_deref().unwrap_or("copy"),
-            self.project_path.as_deref(),
-            Err(format!("安装预览后台任务失败: {error}")),
-        )
-    }
-}
-
-pub struct InstallSkillRequest {
-    pub package: String,
-    pub source: String,
-    pub assistant_name: String,
-    pub install_mode: Option<String>,
-    pub project_path: Option<String>,
-    pub selected_skill_paths: Option<Vec<String>>,
-    pub preferred_skill_id: Option<String>,
-    pub plan_token: Option<String>,
-}
-
-pub fn install_skill(request: InstallSkillRequest) -> InstallResult {
-    match run_exclusive_operation(move |db| Ok(install_skill_exclusive(db, request))) {
-        Ok(result) => result,
-        Err(error) => install_result(false, error, "", None),
-    }
-}
-
-fn install_skill_exclusive(db: &Connection, request: InstallSkillRequest) -> InstallResult {
-    let InstallSkillRequest {
-        mut package,
-        mut source,
-        assistant_name,
-        install_mode,
-        project_path,
-        selected_skill_paths,
-        preferred_skill_id,
-        plan_token,
-    } = request;
-    if source == "claude_marketplace" {
-        match claude_marketplace::resolve_plugin_source(&package) {
-            Ok((resolved_package, resolved_source)) => {
-                package = resolved_package;
-                source = resolved_source;
-            }
-            Err(error) => return install_result(false, error, "", None),
-        }
-    }
-    let mode = install_mode.unwrap_or_else(|| "copy".to_string());
-    let library_only = mode == "library";
-    let reuse_existing_library =
-        source == "local" && is_library_skill_path(&expand_path(package.trim()));
-    let policy = load_install_policy(db);
-    let deployment_root = if library_only {
-        None
-    } else {
-        match install_target_root(&assistant_name, &mode, project_path.as_deref()) {
-            Ok(path) => Some(path),
-            Err(err) => return install_result(false, err, "", None),
-        }
-    };
-    let library_root = match library_root() {
-        Ok(path) => path,
-        Err(error) => return install_result(false, error, "", None),
-    };
-    let skill_name = match install_target_name(&package, &source) {
-        Ok(name) => name,
-        Err(err) => return install_result(false, err, "", None),
-    };
-    let (prepared_git, current_preview) = if is_git_install_source(&source) {
-        match PreparedGitInstall::prepare_selected(
-            &package,
-            selected_skill_paths.as_deref(),
-            preferred_skill_id.as_deref(),
-        ) {
-            Ok(prepared) => {
-                let preview = if let Some(deployment_root) = deployment_root.as_deref() {
-                    add_deployment_to_preview(
-                        db,
-                        prepared.preview(&library_root, &skill_name),
-                        deployment_root,
-                        &assistant_name,
-                        if mode == "symlink" {
-                            "project"
-                        } else {
-                            "global"
-                        },
-                        false,
-                    )
-                } else {
-                    library_only_preview(prepared.preview(&library_root, &skill_name))
-                };
-                (
-                    Some(prepared),
-                    finalize_install_request_preview(
-                        mark_reviewed_findings(db, preview),
-                        &package,
-                        &source,
-                        &assistant_name,
-                        &mode,
-                        project_path.as_deref(),
-                        policy.as_ref().map_err(Clone::clone),
-                    ),
-                )
-            }
-            Err(error) => {
-                let mut preview = install_preview_error(
-                    error,
-                    "git".to_string(),
-                    library_root.join(&skill_name).to_string_lossy().to_string(),
-                );
-                preview.target_name = skill_name.clone();
-                (
-                    None,
-                    finalize_install_request_preview(
-                        mark_reviewed_findings(db, preview),
-                        &package,
-                        &source,
-                        &assistant_name,
-                        &mode,
-                        project_path.as_deref(),
-                        policy.as_ref().map_err(Clone::clone),
-                    ),
-                )
-            }
-        }
-    } else {
-        (
-            None,
-            build_install_request_preview(
-                db,
-                InstallPreviewRequest {
-                    package: &package,
-                    source: &source,
-                    assistant_name: &assistant_name,
-                    mode: &mode,
-                    project_path: project_path.as_deref(),
-                    selected_skill_paths: selected_skill_paths.as_deref(),
-                    preferred_skill_id: preferred_skill_id.as_deref(),
-                },
-                policy.as_ref().map_err(Clone::clone),
-            ),
-        )
-    };
-    if let Err(error) = verify_operation_plan(&current_preview.plan_token, plan_token.as_deref()) {
-        return install_result(false, error, "", None);
-    }
-    if !current_preview.can_apply {
-        return install_result(false, current_preview.message, "", None);
-    }
-    for root in std::iter::once(&library_root).chain(deployment_root.iter()) {
-        if let Err(err) = fs::create_dir_all(root) {
-            return install_result(false, format!("无法创建目标目录: {}", err), "", None);
-        }
-    }
-
-    let scope = if library_only {
-        "library"
-    } else if mode == "symlink" {
-        "project"
-    } else {
-        "global"
-    };
-    let planned_targets = current_preview
-        .target_actions
-        .iter()
-        .filter(|action| matches!(action.action.as_str(), "copy" | "keep" | "symlink"))
-        .map(|action| PathBuf::from(&action.target))
-        .collect::<Vec<_>>();
-    if planned_targets.is_empty() {
-        return install_result(false, "安装计划没有可执行目标", "", None);
-    }
-    let mut transaction = match ReconcileTransaction::prepare_managed(db, &[], &planned_targets) {
-        Ok(transaction) => transaction,
-        Err(error) => return install_result(false, "无法建立安装事务", error, None),
-    };
-
-    let operation = match source.as_str() {
-        source_kind if is_git_install_source(source_kind) => prepared_git
-            .ok_or_else(|| "Git 安装来源尚未准备完成".to_string())
-            .and_then(|prepared| {
-                prepared.apply(
-                    &library_root,
-                    &skill_name,
-                    "SkillMate",
-                    Some(&current_preview.resolved_ref),
-                    |target_path, spec, outcome| {
-                        save_git_origin_meta(db, target_path, spec, outcome)
-                    },
-                )
-            })
-            .map(|outcome| outcome.structure),
-        "local" if reuse_existing_library => {
-            let source_path = expand_path(package.trim());
-            installable_content_fingerprint(&source_path).and_then(|digest| {
-                if digest != current_preview.source_digest {
-                    return Err("SkillMate 库内容在预览后发生变化，请重新检查结构".to_string());
-                }
-                let structure = skill_structure::analyze_skill_structure(&source_path);
-                if structure.structure_status == "complete" {
-                    Ok(structure)
-                } else {
-                    Err("SkillMate 库中的 Skill 结构不再有效".to_string())
-                }
-            })
-        }
-        "local" => {
-            let source_path = expand_path(package.trim());
-            install_selected_local_package_at_digest(
-                &source_path,
-                &library_root,
-                &skill_name,
-                "SkillMate",
-                Some(&current_preview.source_digest),
-                selected_skill_paths.as_deref(),
-            )
-        }
-        _ => Err("当前版本仅支持 Git 仓库和本地目录安装".to_string()),
-    };
-
-    let structure = match operation {
-        Ok(result) => result,
-        Err(error) => return rollback_install_result(&mut transaction, "安装失败", error),
-    };
-    let library_paths = current_preview
-        .target_actions
-        .iter()
-        .filter(|action| {
-            matches!(action.action.as_str(), "copy" | "keep")
-                && Path::new(&action.target).parent() == Some(library_root.as_path())
-        })
-        .map(|action| PathBuf::from(&action.target))
-        .collect::<Vec<_>>();
-    let deployment_paths = current_preview
-        .target_actions
-        .iter()
-        .filter(|action| {
-            action.action == "symlink"
-                || (action.action == "keep"
-                    && deployment_root.as_deref() == Path::new(&action.target).parent())
-        })
-        .map(|action| PathBuf::from(&action.target))
-        .collect::<Vec<_>>();
-    if (!library_only && library_paths.len() != deployment_paths.len())
-        || (library_only && !deployment_paths.is_empty())
-    {
-        return rollback_install_result(
-            &mut transaction,
-            "安装失败",
-            "SkillMate 库与启用计划不一致".to_string(),
-        );
-    }
-    let registration = finalize_library_install_registration(
-        db,
-        &package,
-        &source,
-        &assistant_name,
-        scope,
-        project_path.as_deref(),
-        &library_root,
-        deployment_root.as_deref(),
-        &library_paths,
-        &deployment_paths,
-        current_preview.resolved_ref.as_str(),
-        reuse_existing_library,
-    );
-    if let Err(error) = registration {
-        return rollback_install_result(&mut transaction, "记录受管状态失败", error);
-    }
-    let message = if library_only {
-        "已添加到 SkillMate 库".to_string()
-    } else if reuse_existing_library {
-        format!(
-            "已在 {} 中启用",
-            if scope == "project" {
-                "当前项目"
-            } else {
-                &assistant_name
-            }
-        )
-    } else {
-        format!(
-            "已添加到 SkillMate，并在 {} 中启用",
-            if scope == "project" {
-                "当前项目"
-            } else {
-                &assistant_name
-            }
-        )
-    };
-    match transaction.commit() {
-        Ok(None) => install_result(true, message, "", Some(structure)),
-        Ok(Some(warning)) => install_result(true, message, warning, Some(structure)),
-        Err(error) => install_result(false, "提交安装事务失败", error, None),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn finalize_library_install_registration(
-    db: &Connection,
-    package: &str,
-    source: &str,
-    assistant_name: &str,
-    scope: &str,
-    project_path: Option<&str>,
-    library_root: &Path,
-    deployment_root: Option<&Path>,
-    library_paths: &[PathBuf],
-    deployment_paths: &[PathBuf],
-    resolved_ref: &str,
-    reuse_existing_library: bool,
-) -> Result<(), String> {
-    let mut skill_ids = Vec::with_capacity(library_paths.len());
-    for library_path in library_paths {
-        if !reuse_existing_library {
-            record_managed_path(db, library_root, library_path, "library", None)?;
-        }
-        let skill_id = if reuse_existing_library {
-            library_skill_id(db, library_path)?
-        } else {
-            let skill_id = register_library_skill(
-                db,
-                library_path,
-                package,
-                source,
-                (!resolved_ref.trim().is_empty()).then_some(resolved_ref),
-            )?;
-            if source == "local"
-                && skill_origin::load_origin_meta(db, &library_path.to_string_lossy())?.is_none()
-            {
-                let source = find_managed_installation(db, library_path)?
-                    .map(|installation| installation.skill.source)
-                    .unwrap_or_else(|| package.trim().to_string());
-                let source_path = expand_path(&source);
-                let source_path = if source_path.is_absolute() {
-                    source_path
-                } else {
-                    std::env::current_dir()
-                        .map_err(|error| format!("无法记录本地来源: {error}"))?
-                        .join(source_path)
-                };
-                save_local_origin_meta(db, library_path, &source_path)?;
-            }
-            skill_id
-        };
-        skill_ids.push(skill_id);
-    }
-    if deployment_paths.is_empty() {
-        return Ok(());
-    }
-    let deployment_root = deployment_root.ok_or_else(|| "启用计划缺少目标目录".to_string())?;
-    for ((library_path, skill_id), deployment_path) in
-        library_paths.iter().zip(skill_ids).zip(deployment_paths)
-    {
-        if skill_library::connected_managed_deployment(
-            db,
-            library_path,
-            deployment_path,
-            assistant_name,
-            scope,
-        )? {
-            continue;
-        }
-        let deploy_mode = deploy_library_skill(library_path, deployment_path)?;
-        managed_state::mark_managed_skill(
-            deployment_root,
-            assistant_name,
-            deployment_path,
-            &format!("symlink:{}", library_path.to_string_lossy()),
-        )?;
-        record_managed_path(db, deployment_root, deployment_path, scope, project_path)?;
-        register_deployment(
-            db,
-            &skill_id,
-            library_path,
-            deployment_path,
-            assistant_name,
-            scope,
-            project_path,
-            &deploy_mode,
-        )?;
-        copy_origin_to_deployment(db, library_path, deployment_path)?;
-        if !refresh_managed_installation(db, deployment_path, None)? {
-            return Err(format!(
-                "未能刷新启用记录: {}",
-                deployment_path.to_string_lossy()
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn rollback_install_result(
-    transaction: &mut ReconcileTransaction<'_>,
-    message: &str,
-    error: String,
-) -> InstallResult {
-    match rollback_install_attempt(transaction) {
-        Ok(()) => install_result(false, message, format!("{}；已回滚安装变更", error), None),
-        Err(rollback_error) => install_result(
-            false,
-            format!("{}，且回滚不完整", message),
-            format!("{}；回滚失败: {}", error, rollback_error),
-            None,
-        ),
-    }
-}
-
-fn rollback_install_attempt(transaction: &mut ReconcileTransaction<'_>) -> Result<(), String> {
-    transaction.rollback()
-}
-
-fn install_target_root(
-    assistant_name: &str,
-    install_mode: &str,
-    project_path: Option<&str>,
-) -> Result<PathBuf, String> {
-    if install_mode == "symlink" {
-        let raw_project = project_path
-            .map(str::trim)
-            .filter(|path| !path.is_empty())
-            .ok_or_else(|| "项目软连接安装需要填写项目路径".to_string())?;
-        let project = expand_path(raw_project);
-        return project_skill_root_by_name(assistant_name, &project);
-    }
-    assistant_root_by_name(assistant_name)
-}
-
-fn install_preview_error(
-    message: impl Into<String>,
-    source_kind: String,
-    target_path: String,
-) -> InstallPreview {
-    InstallPreview {
-        can_install: false,
-        can_apply: false,
-        message: message.into(),
-        target_name: String::new(),
-        target_path,
-        source_kind,
-        package_detection: PackageDetection {
-            package_kind: "unknown".to_string(),
-            detected_skills: vec![],
-            warnings: vec!["unrecognized_input".to_string()],
-            needs_model: false,
-        },
-        target_actions: vec![],
-        conflicts: vec![],
-        structure_status: "nonstandard".to_string(),
-        structure_features: vec![],
-        structure_warnings: vec!["unrecognized_input".to_string()],
-        manifest_title: None,
-        manifest_description: None,
-        install_policy: install_policy::InstallPolicyDecision::default(),
-        plan_token: String::new(),
-        source_digest: String::new(),
-        resolved_ref: String::new(),
-        available_skills: vec![],
-        selection_required: false,
-        suspicious_instructions: vec![],
-    }
-}
-
 pub fn delete_skill(path: String) -> Result<String, String> {
     run_exclusive_operation(|db| {
         let p = PathBuf::from(&path);
@@ -1273,35 +504,21 @@ pub fn delete_skill(path: String) -> Result<String, String> {
 }
 
 pub fn list_trashed_skills(state: &AppState) -> Result<Vec<TrashReceipt>, String> {
-    let mut trash = state
-        .trash
-        .lock()
-        .map_err(|_| "撤销暂存区已锁定，请重启应用后重试".to_string())?;
-    Ok(trash.list())
+    Ok(state.lock_trash()?.list())
 }
 
 pub fn trash_skill(state: &AppState, path: String) -> Result<TrashReceipt, String> {
-    let mut trash = state
-        .trash
-        .lock()
-        .map_err(|_| "撤销暂存区已锁定，请重启应用后重试".to_string())?;
+    let mut trash = state.lock_trash()?;
     run_exclusive_operation(|db| trash.trash(db, &expand_path(path.trim())))
 }
 
 pub fn restore_trashed_skill(state: &AppState, token: String) -> Result<String, String> {
-    let mut trash = state
-        .trash
-        .lock()
-        .map_err(|_| "撤销暂存区已锁定，请重启应用后重试".to_string())?;
+    let mut trash = state.lock_trash()?;
     run_exclusive_operation(|db| trash.restore(db, token.trim()))
 }
 
 pub fn purge_trashed_skill(state: &AppState, token: String) -> Result<bool, String> {
-    state
-        .trash
-        .lock()
-        .map_err(|_| "撤销暂存区已锁定，请重启应用后重试".to_string())?
-        .purge(token.trim())
+    state.lock_trash()?.purge(token.trim())
 }
 
 pub fn search_market(source: String, query: String) -> Result<MarketSearchResponse, String> {
@@ -1614,16 +831,6 @@ pub fn failed_adoption_preview(
     )
 }
 
-impl AppState {
-    pub fn initialize() -> Self {
-        let (db, trash) = initialize_database_state();
-        Self {
-            db: db.map(Mutex::new),
-            trash: Mutex::new(trash),
-        }
-    }
-}
-
 pub fn openable_folder(state: &AppState, path: &str) -> Result<PathBuf, String> {
     let target = expand_path(path.trim());
     let is_openable = {
@@ -1682,39 +889,6 @@ fn is_same_path(left: &Path, right: &Path) -> bool {
         (Ok(left), Ok(right)) => left == right,
         _ => false,
     }
-}
-
-fn initialize_database_state() -> (Option<Connection>, skill_trash::SkillTrash) {
-    let (db, report) = match initialize_managed_database() {
-        Ok(result) => result,
-        Err(error) => {
-            let message = remember_database_initialization_error(&error);
-            eprintln!("{}", message);
-            return (None, skill_trash::SkillTrash::default());
-        }
-    };
-    let mut restored_trash = skill_trash::SkillTrash::default();
-    if let Err(error) = run_exclusive_operation(|db| {
-        let (trash, removed) = skill_trash::restore_or_purge_abandoned_trash(db)?;
-        restored_trash = trash;
-        // 更新快照的启动兜底清理：崩溃残留与超限快照在此收敛。
-        if let Err(error) = skill_snapshot::sweep_orphans(db) {
-            eprintln!("清理更新快照失败: {}", error);
-        }
-        Ok(removed)
-    }) {
-        eprintln!("恢复可撤销暂存区失败: {}", error);
-    }
-    if report.recovered_transactions > 0 {
-        eprintln!(
-            "已恢复 {} 个未完成的文件事务",
-            report.recovered_transactions
-        );
-    }
-    for warning in report.warnings {
-        eprintln!("{}", warning);
-    }
-    (Some(db), restored_trash)
 }
 
 #[cfg(test)]

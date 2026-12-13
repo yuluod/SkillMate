@@ -2,10 +2,19 @@ mod scenario_workflow_tests;
 mod update_preview_tests;
 use super::*;
 use crate::app_core::generate_id;
+use crate::installation::{
+    build_install_request_preview, install_preview_error, install_skill_exclusive,
+    rollback_install_attempt, InstallPreviewRequest,
+};
 use crate::library_manifest::{LibraryExport, LibrarySkillRecord};
+use crate::managed_installation::record_managed_path;
 use crate::scenario_manifest::ScenarioManifest;
-use crate::skill_model::SkillDescriptor;
+use crate::skill_library::{
+    copy_origin_to_deployment, deploy_library_skill, register_deployment, register_library_skill,
+    reuse_library_preview,
+};
 use crate::skill_orchestration::apply_manifest;
+use crate::skill_origin::save_installed_local_meta as save_local_origin_meta;
 use crate::skillmate_manifest::SkillMateManifest;
 use rusqlite::params;
 

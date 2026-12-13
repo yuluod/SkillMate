@@ -104,6 +104,7 @@ pub(crate) fn run_exclusive_operation<T, F>(operation: F) -> Result<T, String>
 where
     F: FnOnce(&Connection) -> Result<T, String>,
 {
+    crate::runtime::ensure_database()?;
     run_exclusive_operation_with(
         acquire_operation_lock,
         open_db_connection,
@@ -177,6 +178,7 @@ pub(crate) fn is_known_skill_path(db: &Connection, path: &Path) -> Result<bool, 
 }
 
 pub(crate) fn check_skill_update(path: &Path, force: bool) -> Result<SkillSyncInfo, String> {
+    crate::runtime::ensure_database()?;
     let initial_db = open_db_connection()?;
     let requested_path = path.to_path_buf();
     let probe_path = resolve_probe_path(&initial_db, &requested_path)?;
@@ -198,6 +200,7 @@ pub(crate) fn check_skill_updates(
     paths: &[PathBuf],
     force: bool,
 ) -> Result<Vec<SkillCheckResult>, String> {
+    crate::runtime::ensure_database()?;
     let initial_db = open_db_connection()?;
     let mut valid_requests = Vec::new();
     let mut invalid = Vec::new();
