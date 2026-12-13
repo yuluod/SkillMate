@@ -20,18 +20,8 @@ tauri-plugin-process = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-single-instance = "2"
-serde = { version = "1", features = ["derive"] }
+skillmate-core = { path = "../crates/skillmate-core" }
 serde_json = "1"
-serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
-sha2 = "0.11"
-dirs = "7"
-chrono = "0.4"
-rusqlite = { version = "0.43", features = ["bundled"] }
-toml = "1.1"
-ureq = { version = "3.4", features = ["json"] }
-
-[target.'cfg(windows)'.dependencies]
-junction = "2.1"
 
 [[bin]]
 name = "skillmate-cli"

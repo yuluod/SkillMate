@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const AGENTS_DOC = "https://raw.githubusercontent.com/vercel-labs/skills/main/docs/agents.md";
-const APP_CORE = resolve(import.meta.dirname, "../src-tauri/src/app_core.rs");
+const APP_CORE = resolve(import.meta.dirname, "../crates/skillmate-core/src/app_core.rs");
 
 export function normalizePath(value) {
   return String(value || "")
@@ -90,7 +90,7 @@ async function main() {
   for (const item of missing) {
     console.log(`- ${item.name}: 项目 ${item.project} / 全局 ${item.global}`);
   }
-  console.log("\n按 src-tauri/src/app_core.rs 的 AssistantDefinition 补充，并同步路径矩阵测试与 README。");
+  console.log("\n按 crates/skillmate-core/src/app_core.rs 的 AssistantDefinition 补充，并同步路径矩阵测试与 README。");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

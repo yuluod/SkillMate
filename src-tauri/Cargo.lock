@@ -3693,6 +3693,20 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 name = "skillmate"
 version = "0.2.0"
 dependencies = [
+ "serde_json",
+ "skillmate-core",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-process",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+]
+
+[[package]]
+name = "skillmate-core"
+version = "0.2.0"
+dependencies = [
  "chrono",
  "dirs",
  "junction",
@@ -3701,12 +3715,6 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "sha2 0.11.2",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-process",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
  "toml 1.2.3+spec-1.1.0",
  "ureq",
 ]

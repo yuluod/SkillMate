@@ -23,9 +23,8 @@ pub struct Scenario {
     pub created_at: String,
 }
 
-#[tauri::command]
-pub fn get_all_tags(state: tauri::State<'_, AppState>) -> Result<Vec<Tag>, String> {
-    let db = lock_app_db(&state)?;
+pub fn get_all_tags(state: &AppState) -> Result<Vec<Tag>, String> {
+    let db = lock_app_db(state)?;
     get_all_tags_from_db(&db)
 }
 
@@ -47,7 +46,6 @@ pub fn get_all_tags_from_db(db: &Connection) -> Result<Vec<Tag>, String> {
     Ok(tags)
 }
 
-#[tauri::command]
 pub fn add_tag(name: String, color: String) -> Result<Tag, String> {
     run_exclusive_operation(move |db| {
         let id = generate_id();
@@ -60,7 +58,6 @@ pub fn add_tag(name: String, color: String) -> Result<Tag, String> {
     })
 }
 
-#[tauri::command]
 pub fn update_tag(tag_id: String, name: String, color: String) -> Result<Tag, String> {
     run_exclusive_operation(move |db| update_tag_in_db(db, &tag_id, &name, &color))
 }
@@ -82,7 +79,6 @@ fn update_tag_in_db(db: &Connection, tag_id: &str, name: &str, color: &str) -> R
     })
 }
 
-#[tauri::command]
 pub fn delete_tag(tag_id: String) -> Result<String, String> {
     run_exclusive_operation(move |db| delete_tag_in_db(db, &tag_id))
 }
@@ -144,7 +140,6 @@ fn delete_tag_in_db(db: &Connection, tag_id: &str) -> Result<String, String> {
     Ok("已删除".to_string())
 }
 
-#[tauri::command]
 pub fn update_skill_tags(skill_path: String, tags: Vec<String>) -> Result<String, String> {
     run_exclusive_operation(move |db| update_skill_tags_in_db(db, Path::new(&skill_path), &tags))
 }
@@ -166,7 +161,6 @@ fn update_skill_tags_in_db(
     Ok("已更新".to_string())
 }
 
-#[tauri::command]
 pub fn set_skill_ignore(skill_path: String, ignored: bool) -> Result<String, String> {
     run_exclusive_operation(move |db| {
         crate::skill_ignore::set_skill_ignored(db, Path::new(&skill_path), ignored)?;
@@ -179,15 +173,13 @@ pub fn set_skill_ignore(skill_path: String, ignored: bool) -> Result<String, Str
     })
 }
 
-#[tauri::command]
-pub fn list_ignored_skills(state: tauri::State<'_, AppState>) -> Result<Vec<String>, String> {
-    let db = lock_app_db(&state)?;
+pub fn list_ignored_skills(state: &AppState) -> Result<Vec<String>, String> {
+    let db = lock_app_db(state)?;
     crate::skill_ignore::list_ignored_skill_paths(&db)
 }
 
-#[tauri::command]
-pub fn get_scenarios(state: tauri::State<'_, AppState>) -> Result<Vec<Scenario>, String> {
-    let db = lock_app_db(&state)?;
+pub fn get_scenarios(state: &AppState) -> Result<Vec<Scenario>, String> {
+    let db = lock_app_db(state)?;
     get_scenarios_from_db(&db)
 }
 
@@ -230,7 +222,6 @@ pub fn get_scenarios_from_db(db: &Connection) -> Result<Vec<Scenario>, String> {
         .collect()
 }
 
-#[tauri::command]
 pub fn create_scenario(
     name: String,
     description: String,
@@ -252,7 +243,6 @@ pub fn create_scenario(
     })
 }
 
-#[tauri::command]
 pub fn delete_scenario(scenario_id: String) -> Result<String, String> {
     run_exclusive_operation(move |db| {
         db.execute("DELETE FROM scenarios WHERE id = ?", params![scenario_id])
