@@ -138,6 +138,21 @@ jobs:
       - name: Run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
 
+  nsh-bridge:
+    name: NSH Rust bridge
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: apps/nsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 检查原生桥接
+        run: |
+          cargo fmt -- --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+
   platform-test:
     name: Test ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
