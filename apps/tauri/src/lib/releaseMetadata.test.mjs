@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { buildLatestMetadata, REQUIRED_UPDATER_PLATFORMS } from "../../scripts/release/generate-latest.mjs";
-import { buildReleaseBody, extractChangelogSection } from "../../scripts/release/generate-notes.mjs";
-import { validateReleaseVersions } from "../../scripts/release/validate-release.mjs";
+import { buildLatestMetadata, REQUIRED_UPDATER_PLATFORMS } from "../../../../scripts/release/generate-latest.mjs";
+import { buildReleaseBody, extractChangelogSection } from "../../../../scripts/release/generate-notes.mjs";
+import { validateReleaseVersions } from "../../../../scripts/release/validate-release.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(resolve(repoRoot, relativePath), "utf8"));
@@ -18,7 +18,7 @@ function readText(relativePath) {
 }
 
 function readCargoPackageVersion() {
-  const cargoToml = readText("src-tauri/Cargo.toml");
+  const cargoToml = readText("apps/tauri/src-tauri/Cargo.toml");
   const lines = cargoToml.split(/\r?\n/);
   const packageStart = lines.findIndex((line) => line.trim() === "[package]");
   assert.notEqual(packageStart, -1, "Cargo.toml 必须包含 [package] 区块");
@@ -37,8 +37,8 @@ function readCargoPackageVersion() {
 }
 
 test("发布元数据版本必须保持一致", () => {
-  const packageJson = readJson("package.json");
-  const tauriConfig = readJson("src-tauri/tauri.conf.json");
+  const packageJson = readJson("apps/tauri/package.json");
+  const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
   const cargoVersion = readCargoPackageVersion();
 
   // 以 package.json 为基准做三处一致性校验,不硬编码具体版本,
@@ -145,16 +145,16 @@ test("latest.json 生成器必须输出完整平台并拒绝缺失签名", () =>
 });
 
 test("Tauri bundle identifier 不应使用 .app 结尾", () => {
-  const tauriConfig = readJson("src-tauri/tauri.conf.json");
+  const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
 
   assert.equal(tauriConfig.identifier, "io.github.yuluod.skillmate");
   assert.ok(!tauriConfig.identifier.endsWith(".app"));
 });
 
 test("Windows 桌面程序不应打开控制台且 NSIS 必须使用产品图标", () => {
-  const tauriConfig = readJson("src-tauri/tauri.conf.json");
-  const desktopEntry = readText("src-tauri/src/main.rs");
-  const cliEntry = readText("src-tauri/src/bin/skillmate-cli.rs");
+  const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
+  const desktopEntry = readText("apps/tauri/src-tauri/src/main.rs");
+  const cliEntry = readText("apps/tauri/src-tauri/src/bin/skillmate-cli.rs");
 
   assert.match(
     desktopEntry,
@@ -166,10 +166,10 @@ test("Windows 桌面程序不应打开控制台且 NSIS 必须使用产品图标
 });
 
 test("桌面端必须注册可恢复主窗口并可退出的系统托盘", () => {
-  const cargoToml = readText("src-tauri/Cargo.toml");
-  const appEntry = readText("src-tauri/src/lib.rs");
-  const trayModule = readText("src-tauri/src/tray.rs");
-  const frontendEntry = readText("src/App.jsx");
+  const cargoToml = readText("apps/tauri/src-tauri/Cargo.toml");
+  const appEntry = readText("apps/tauri/src-tauri/src/lib.rs");
+  const trayModule = readText("apps/tauri/src-tauri/src/tray.rs");
+  const frontendEntry = readText("apps/tauri/src/App.jsx");
 
   assert.match(cargoToml, /features\s*=\s*\["tray-icon"\]/);
   assert.match(appEntry, /#\[cfg\(desktop\)\]\s+tray::setup\(app\)\?/);
@@ -191,9 +191,9 @@ test("桌面端必须注册可恢复主窗口并可退出的系统托盘", () =>
 });
 
 test("Tauri updater 配置必须生成签名更新包", () => {
-  const tauriConfig = readJson("src-tauri/tauri.conf.json");
-  const capabilities = readJson("src-tauri/capabilities/default.json");
-  const cargoToml = readText("src-tauri/Cargo.toml");
+  const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
+  const capabilities = readJson("apps/tauri/src-tauri/capabilities/default.json");
+  const cargoToml = readText("apps/tauri/src-tauri/Cargo.toml");
   const security = tauriConfig.app.security;
 
   assert.equal(tauriConfig.bundle.createUpdaterArtifacts, true);

@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
-    "additionalWatchFolders": ["../crates/skillmate-core/src", "../crates/skillmate-core/resources"],
+    "additionalWatchFolders": ["../../../crates/skillmate-core/src", "../../../crates/skillmate-core/resources"],
     "beforeDevCommand": "pnpm frontend:dev",
     "beforeBuildCommand": "pnpm frontend:build"
   },

@@ -1,3 +1,5 @@
+packages:
+  - apps/tauri
 pmOnFail: error
 verifyDepsBeforeRun: error
 networkConcurrency: 8

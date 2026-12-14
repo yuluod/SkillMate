@@ -31,9 +31,9 @@ export function validateReleaseVersions({ tagName, packageVersion, tauriVersion,
 }
 
 function runCli() {
-  const packageJson = readJson("package.json");
-  const tauriConfig = readJson("src-tauri/tauri.conf.json");
-  const rustVersion = cargoVersion(readFileSync("src-tauri/Cargo.toml", "utf8"));
+  const packageJson = readJson("apps/tauri/package.json");
+  const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
+  const rustVersion = cargoVersion(readFileSync("apps/tauri/src-tauri/Cargo.toml", "utf8"));
   const version = validateReleaseVersions({
     tagName: process.env.TAG_NAME,
     packageVersion: packageJson.version,

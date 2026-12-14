@@ -164,7 +164,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  apps/tauri:
     dependencies:
       '@phosphor-icons/react':
         specifier: 2.1.10

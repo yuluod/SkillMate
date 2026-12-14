@@ -20,7 +20,7 @@ tauri-plugin-process = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-single-instance = "2"
-skillmate-core = { path = "../crates/skillmate-core" }
+skillmate-core = { path = "../../../crates/skillmate-core" }
 serde_json = "1"
 
 [[bin]]

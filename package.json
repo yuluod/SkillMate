@@ -1,9 +1,6 @@
 {
-  "name": "skillmate",
-  "version": "0.2.0",
-  "description": "AI Coding Assistant Skill Manager",
-  "type": "module",
-  "license": "AGPL-3.0-or-later",
+  "name": "skillmate-workspace",
+  "private": true,
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": "^26"
@@ -21,36 +18,21 @@
     "test:nsh": "cd apps/nsh && nsh test",
     "build:nsh": "cd apps/nsh && nsh build",
     "package:nsh": "cd apps/nsh && nsh package",
-    "tauri": "tauri",
-    "frontend:dev": "vite --host --port 1420",
-    "frontend:build": "vite build",
-    "frontend:test:pure": "node --test src/lib/*.test.mjs",
-    "frontend:test:ui": "vitest run",
-    "frontend:test": "pnpm frontend:test:pure && pnpm frontend:test:ui",
+    "tauri": "pnpm --dir apps/tauri tauri",
+    "frontend:dev": "pnpm --dir apps/tauri frontend:dev",
+    "frontend:build": "pnpm --dir apps/tauri frontend:build",
+    "frontend:test:pure": "pnpm --dir apps/tauri frontend:test:pure",
+    "frontend:test:ui": "pnpm --dir apps/tauri frontend:test:ui",
+    "frontend:test": "pnpm --dir apps/tauri frontend:test",
     "rust:test:core": "cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked",
-    "rust:test": "pnpm rust:test:core && cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "rust:test": "pnpm rust:test:core && cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked",
     "platforms:check": "node scripts/sync-platforms.mjs",
-    "rust:sweep": "cargo sweep --time 14 src-tauri",
+    "rust:sweep": "cargo sweep --time 14 apps/tauri/src-tauri",
     "test": "pnpm frontend:test && pnpm rust:test",
-    "dev": "tauri dev",
-    "build": "tauri build"
-  },
-  "dependencies": {
-    "@phosphor-icons/react": "2.1.10",
-    "@tauri-apps/api": "^2.12.4",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
-    "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.12.4",
-    "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.10",
-    "@vitejs/plugin-react": "^6.3.0",
-    "jsdom": "31.0.1",
-    "vite": "^8.3.8",
-    "vitest": "5.1.0"
+    "dev": "pnpm --dir apps/tauri dev",
+    "build": "pnpm --dir apps/tauri build",
+    "dev:tauri": "pnpm --dir apps/tauri dev",
+    "build:tauri": "pnpm --dir apps/tauri build",
+    "test:tauri": "pnpm frontend:test && cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked"
   }
 }
