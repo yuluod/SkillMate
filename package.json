@@ -16,6 +16,11 @@
     }
   },
   "scripts": {
+    "dev:nsh": "cd apps/nsh && nsh dev",
+    "check:nsh": "cd apps/nsh && nsh check",
+    "test:nsh": "cd apps/nsh && nsh test",
+    "build:nsh": "cd apps/nsh && nsh build",
+    "package:nsh": "cd apps/nsh && nsh package",
     "tauri": "tauri",
     "frontend:dev": "vite --host --port 1420",
     "frontend:build": "vite build",

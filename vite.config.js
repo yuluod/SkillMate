@@ -8,8 +8,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: {
-      // 避免 Vite 监听两个 Rust 工程的产物，尤其是 Windows 编译时锁定的文件。
-      ignored: /(?:src-tauri|crates[\\/]skillmate-core)[\\/]target[\\/]/
+      // 两个桌面客户端独立开发，忽略 NSH 工程和 Rust 编译产物。
+      ignored: /(?:apps[\\/]nsh|(?:src-tauri|crates[\\/]skillmate-core)[\\/]target)[\\/]/
     }
   }
 });
