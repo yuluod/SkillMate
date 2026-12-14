@@ -1,10 +1,32 @@
-name: CI
+name: Tauri CI
 
 on:
   pull_request:
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/tauri/**"
+      - "apps/cli/**"
+      - "package.json"
+      - "pnpm-*.yaml"
+      - ".nvmrc"
+      - "scripts/**"
+      - ".github/workflows/tauri-*.yml"
+      - ".github/dependabot.yml"
   push:
     branches:
       - main
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/tauri/**"
+      - "apps/cli/**"
+      - "package.json"
+      - "pnpm-*.yaml"
+      - ".nvmrc"
+      - "scripts/**"
+      - ".github/workflows/tauri-*.yml"
+      - ".github/dependabot.yml"
 
 permissions:
   contents: read
@@ -19,28 +41,6 @@ env:
   RUST_VERSION: 1.100.0
 
 jobs:
-  workflow-lint:
-    name: Workflow lint
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install actionlint
-        env:
-          ACTIONLINT_VERSION: 1.7.7
-          ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
-        run: |
-          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl --fail --location --silent --show-error \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
-            --output "${archive}"
-          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check
-          tar --extract --gzip --file "${archive}" actionlint
-
-      - name: Validate workflows
-        run: ./actionlint
-
   frontend:
     name: Frontend ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -81,7 +81,7 @@ jobs:
       - name: Verify Windows Tauri CLI
         if: runner.os == 'Windows'
         run: |
-          if not exist node_modules\.bin\tauri.cmd (
+          if not exist apps\tauri\node_modules\.bin\tauri.cmd (
             echo ::error::Tauri CLI is missing after pnpm install
             exit /b 1
           )
@@ -117,41 +117,16 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            src-tauri -> target
-            crates/skillmate-core -> target
-
-      - name: Check formatting Core
-        run: cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check
+            apps/tauri/src-tauri -> target
 
       - name: Check formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-
-      - name: Run Clippy Core
-        run: cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings
+        run: cargo fmt --manifest-path apps/tauri/src-tauri/Cargo.toml -- --check
 
       - name: Run Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
-
-      - name: Run tests Core
-        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
+        run: cargo clippy --manifest-path apps/tauri/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
 
       - name: Run tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
-
-  nsh-bridge:
-    name: NSH Rust bridge
-    runs-on: macos-15
-    defaults:
-      run:
-        working-directory: apps/nsh
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: 检查原生桥接
-        run: |
-          cargo fmt -- --check
-          cargo clippy --all-targets --locked -- -D warnings
-          cargo test --locked
+        run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked --no-fail-fast
 
   platform-test:
     name: Test ${{ matrix.name }}
@@ -176,12 +151,8 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            src-tauri -> target
-            crates/skillmate-core -> target
+            apps/tauri/src-tauri -> target
           key: ${{ matrix.name }}
 
-      - name: Run tests Core
-        run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
-
       - name: Run tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
+        run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked --no-fail-fast

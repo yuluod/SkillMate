@@ -1,4 +1,4 @@
-name: Release
+name: Tauri Release
 
 on:
   push:
@@ -70,14 +70,18 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            src-tauri -> target
+            apps/tauri/src-tauri -> target
             crates/skillmate-core -> target
+            apps/cli -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
+      - name: 验证随包交付的命令行客户端
+        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
+
       - name: Run Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked
 
   rust-test-windows:
     name: Rust tests Windows
@@ -96,14 +100,18 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            src-tauri -> target
+            apps/tauri/src-tauri -> target
             crates/skillmate-core -> target
+            apps/cli -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
+      - name: 验证随包交付的命令行客户端
+        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
+
       - name: Run Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked
 
   rust-test-linux:
     name: Rust tests Linux
@@ -134,14 +142,18 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            src-tauri -> target
+            apps/tauri/src-tauri -> target
             crates/skillmate-core -> target
+            apps/cli -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
 
+      - name: 验证随包交付的命令行客户端
+        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
+
       - name: Run Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked
 
   prepare-release:
     name: Prepare release
@@ -273,7 +285,7 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: "apps/tauri/src-tauri -> target"
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -285,6 +297,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          projectPath: apps/tauri
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--target aarch64-apple-darwin --bundles app,dmg"
@@ -321,14 +334,14 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: "apps/tauri/src-tauri -> target"
 
       - name: Install frontend dependencies
         # pnpm 12 的 PowerShell shim 会静默退出；显式使用 CMD 入口。
         shell: cmd
         run: |
           call pnpm.cmd install --frozen-lockfile || exit /b 1
-          if not exist node_modules\.bin\tauri.cmd (
+          if not exist apps\tauri\node_modules\.bin\tauri.cmd (
             echo ::error::Tauri CLI is missing after pnpm install
             exit /b 1
           )
@@ -341,6 +354,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          projectPath: apps/tauri
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--bundles nsis"
@@ -389,7 +403,7 @@ jobs:
       - name: Cache Rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: "src-tauri -> target"
+          workspaces: "apps/tauri/src-tauri -> target"
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -401,6 +415,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          projectPath: apps/tauri
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--bundles deb,rpm"

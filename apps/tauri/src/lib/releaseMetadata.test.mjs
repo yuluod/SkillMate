@@ -219,7 +219,7 @@ test("Tauri updater 配置必须生成签名更新包", () => {
 });
 
 test("Release workflow 必须发布 updater metadata", () => {
-  const workflow = readText(".github/workflows/release.yml");
+  const workflow = readText(".github/workflows/tauri-release.yml");
   const generator = readText("scripts/release/generate-latest.mjs");
   const notesGenerator = readText("scripts/release/generate-notes.mjs");
   const publishStep = workflow.indexOf("Publish completed release");
@@ -286,34 +286,54 @@ test("Release workflow 必须发布 updater metadata", () => {
 });
 
 test("普通 CI 必须覆盖前端、格式、Clippy 和 Rust 测试", () => {
-  const workflow = readText(".github/workflows/ci.yml");
+  const workflow = readText(".github/workflows/tauri-ci.yml");
   const platformTestStart = workflow.indexOf("  platform-test:");
 
   assert.match(workflow, /pull_request:/);
   assert.match(workflow, /branches:\s*\n\s*- main/);
   assert.match(workflow, /pnpm frontend:test/);
   assert.match(workflow, /pnpm frontend:build/);
-  assert.match(workflow, /\.\/actionlint/);
+  const core = readText(".github/workflows/core-ci.yml");
+  assert.match(core, /\.\/actionlint/);
   assert.match(workflow, /windows-2022/);
   assert.match(workflow, /macos-15/);
   assert.ok(platformTestStart >= 0, "普通 CI 必须包含跨平台测试 job");
   const platformTest = workflow.slice(platformTestStart);
   const coreTest = "cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast";
-  assert.ok(workflow.slice(0, platformTestStart).includes(coreTest));
-  assert.ok(platformTest.includes(coreTest));
-  assert.ok(workflow.includes("cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check"));
-  assert.ok(workflow.includes("cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings"));
-  assert.equal(readText(".github/workflows/release.yml").split(coreTest).length - 1, 3);
-  assert.match(platformTest, /cargo test --manifest-path src-tauri\/Cargo\.toml --locked --no-fail-fast/);
-  assert.match(workflow, /cargo fmt --manifest-path src-tauri\/Cargo\.toml -- --check/);
-  assert.match(workflow, /cargo clippy --manifest-path src-tauri\/Cargo\.toml --all-targets --locked -- -D warnings/);
-  assert.match(workflow, /cargo test --manifest-path src-tauri\/Cargo\.toml --locked --no-fail-fast/);
+  assert.ok(core.includes(coreTest));
+  assert.match(core, /os: \[ubuntu-22.04, macos-15, windows-2022\]/);
+  assert.ok(core.includes("cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check"));
+  assert.ok(core.includes("cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings"));
+  assert.equal(readText(".github/workflows/tauri-release.yml").split(coreTest).length - 1, 3);
+  assert.match(platformTest, /cargo test --manifest-path apps\/tauri\/src-tauri\/Cargo\.toml --locked --no-fail-fast/);
+  assert.match(workflow, /cargo fmt --manifest-path apps\/tauri\/src-tauri\/Cargo\.toml -- --check/);
+  assert.match(workflow, /cargo clippy --manifest-path apps\/tauri\/src-tauri\/Cargo\.toml --all-targets --locked -- -D warnings/);
+  assert.match(workflow, /cargo test --manifest-path apps\/tauri\/src-tauri\/Cargo\.toml --locked --no-fail-fast/);
+});
+
+test("客户端独立构建，共享核心改动同时触发三端验证", () => {
+  for (const [client, other] of [["nsh", "tauri"], ["tauri", "nsh"], ["cli", "tauri"]]) {
+    const ci = readText(`.github/workflows/${client}-ci.yml`);
+    for (const path of [`apps/${client}/**`, "crates/skillmate-core/**"]) {
+      assert.equal(ci.split(`"${path}"`).length - 1, 2);
+    }
+    assert.ok(!ci.includes(`apps/${other}/**`));
+  }
+  assert.ok(readText(".github/workflows/tauri-ci.yml").includes("apps/cli/**"));
+  assert.ok(!readText(".github/workflows/nsh-ci.yml").includes("apps/cli/**"));
+  const release = readText(".github/workflows/nsh-release.yml");
+  assert.ok(release.includes("'nsh-v*'"));
+  assert.ok(release.includes("--prerelease --latest=false"));
+  assert.ok(release.includes("apps/nsh/nsh.json"));
+  const tauri = readText(".github/workflows/tauri-release.yml");
+  assert.equal(tauri.split("projectPath: apps/tauri").length - 1, 3);
+  assert.ok(tauri.includes('"v*"'));
 });
 
 test("工作流 Action 必须固定完整提交 SHA", () => {
-  for (const path of [".github/workflows/ci.yml", ".github/workflows/release.yml"]) {
+  for (const path of [".github/workflows/tauri-ci.yml", ".github/workflows/tauri-release.yml", ".github/workflows/core-ci.yml", ".github/workflows/cli-ci.yml", ".github/workflows/nsh-ci.yml", ".github/workflows/nsh-release.yml"]) {
     const workflow = readText(path);
-    const uses = [...workflow.matchAll(/^\s*uses:\s*([^\s#]+)/gm)].map((match) => match[1]);
+    const uses = [...workflow.matchAll(/^\s*(?:- )?uses:\s*([^\s#]+)/gm)].map((match) => match[1]);
     assert.ok(uses.length > 0, `${path} 必须包含 Action`);
     for (const action of uses) {
       assert.match(action, /^(?:\.\/|[^@]+@[0-9a-f]{40}$)/, `${path} 未固定 Action: ${action}`);
@@ -341,7 +361,7 @@ test("公开仓库必须提供完整许可证、贡献与安全治理文件", ()
   assert.ok(rustVersion, "rust-toolchain.toml 必须声明 channel");
   const escapedRustVersion = rustVersion[1].replaceAll(".", "\\.");
   assert.match(readText("CONTRIBUTING.md"), new RegExp(`Rust ${escapedRustVersion}`));
-  for (const path of [".github/workflows/ci.yml", ".github/workflows/release.yml"]) {
+  for (const path of [".github/workflows/tauri-ci.yml", ".github/workflows/tauri-release.yml"]) {
     assert.match(
       readText(path),
       new RegExp(`RUST_VERSION: ${escapedRustVersion}`),

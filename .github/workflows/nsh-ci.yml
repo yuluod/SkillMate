@@ -1,0 +1,51 @@
+name: NSH CI
+
+on:
+  pull_request:
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/nsh/**"
+      - ".github/actions/setup-nsh/**"
+      - ".github/workflows/nsh-*.yml"
+      - "package.json"
+  push:
+    branches:
+      - main
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/nsh/**"
+      - ".github/actions/setup-nsh/**"
+      - ".github/workflows/nsh-*.yml"
+      - "package.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: 1.100.0
+
+jobs:
+  nsh:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/nsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup-nsh
+      - name: 检查原生桥接与界面
+        run: |
+          cargo fmt -- --check
+          cargo clippy --all-targets --locked -- -D warnings
+          nsh check
+          nsh test
+          nsh build
+          git diff --exit-code -- Cargo.lock Cargo.toml

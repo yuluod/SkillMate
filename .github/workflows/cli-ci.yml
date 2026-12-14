@@ -1,0 +1,47 @@
+name: CLI CI
+
+on:
+  pull_request:
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/cli/**"
+      - ".github/workflows/cli-ci.yml"
+      - "package.json"
+  push:
+    branches:
+      - main
+    paths:
+      - "crates/skillmate-core/**"
+      - "rust-toolchain.toml"
+      - "apps/cli/**"
+      - ".github/workflows/cli-ci.yml"
+      - "package.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: 1.100.0
+
+jobs:
+  cli:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2022]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: 检查格式与 Clippy
+        if: runner.os == 'Linux'
+        run: |
+          cargo fmt --manifest-path apps/cli/Cargo.toml -- --check
+          cargo clippy --manifest-path apps/cli/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path apps/cli/Cargo.toml --locked --no-fail-fast
+      - run: cargo build --manifest-path apps/cli/Cargo.toml --bin smcli --release --locked

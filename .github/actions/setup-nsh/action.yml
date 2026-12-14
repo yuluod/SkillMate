@@ -1,0 +1,35 @@
+name: 安装 NSH
+description: 校验官方预编译工具并安装桌面构建依赖
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        version=v0.9.0
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64) asset=nsh-macos-arm64.tar.gz; digest=eed54ce5bdcafee33fcc99d63203b5bfcae478cb805c72df35c8b65aa27a9913 ;;
+          Linux-X64) asset=nsh-linux-x86_64.tar.gz; digest=d6fd87bed647299bafbe81da9b1f5d65a035e4c8af420a237c285cbd632cd200 ;;
+          Windows-X64) asset=nsh-windows-x86_64.zip; digest=2fded0e8d9634a81e4d9cabba297a7e1a17786664f318eb19851c873e856a8c4 ;;
+          *) echo "不支持的运行平台 $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 "https://github.com/longbridge/nsh/releases/download/$version/$asset" -o "$asset"
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          echo "$digest  $asset" | shasum -a 256 -c -
+        else
+          echo "$digest  $asset" | sha256sum -c -
+        fi
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          unzip -q "$asset"
+          cygpath -w "$PWD/nsh/bin" >> "$GITHUB_PATH"
+        else
+          tar -xzf "$asset"
+          echo "$PWD/nsh/bin" >> "$GITHUB_PATH"
+        fi
+        ./nsh/bin/nsh --version | grep -F "nsh ${version#v} "
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
