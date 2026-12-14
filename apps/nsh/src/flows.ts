@@ -269,7 +269,6 @@ export const tagBusy = signal(false);
 export const TAG_COLORS = ["#2450c4", "#1c7f4f", "#8a6011", "#b23327", "#6d28d9", "#0e7490", "#52525b", "#b45309"];
 
 export function openTagManager(): void {
-  console.log("openTagManager called");
   tagNameDraft.set("");
   tagColorDraft.set(TAG_COLORS[0]);
   tagManagerOpen.set(true);

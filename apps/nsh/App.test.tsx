@@ -143,11 +143,8 @@ test("install flow previews then applies with plan token", async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes("SkillMate")));
   await app.press("text:技能库");
   await app.waitUntil(() => app.shows("id:skill-row-writer"));
-  console.log("BEFORE-ROW-PRESS:", JSON.stringify(app.texts()));
   // 点击行展开详情栏
   await app.press("id:skill-row-writer");
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  console.log("AFTER-ROW-PRESS:", JSON.stringify(app.texts()));
   await app.waitUntil(() => app.texts().some((text) => text === "启用"));
   await app.press("role:button[启用]");
   await app.waitUntil(() => app.shows("id:install-primary"));

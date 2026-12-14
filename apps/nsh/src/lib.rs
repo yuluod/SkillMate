@@ -19,37 +19,62 @@ pub struct SkillDto {
     pub id: String,
     pub name: String,
     pub path: String,
+    #[prop(rename = "skill_type")]
     pub skill_type: String,
     pub source: String,
+    #[prop(rename = "source_type")]
     pub source_type: String,
+    #[prop(rename = "content_source")]
     pub content_source: String,
     pub manager: String,
+    #[prop(rename = "update_strategy")]
     pub update_strategy: String,
     pub size: String,
     pub modified: String,
     pub tags: Vec<String>,
     pub description: String,
     pub version: String,
+    #[prop(rename = "content_hash")]
     pub content_hash: String,
+    #[prop(rename = "upstream_url")]
     pub upstream_url: String,
+    #[prop(rename = "has_update")]
     pub has_update: bool,
+    #[prop(rename = "origin_kind")]
     pub origin_kind: String,
+    #[prop(rename = "origin_locator")]
     pub origin_locator: String,
+    #[prop(rename = "resolved_locator")]
     pub resolved_locator: String,
+    #[prop(rename = "tracking_ref")]
     pub tracking_ref: String,
+    #[prop(rename = "installed_ref")]
     pub installed_ref: String,
+    #[prop(rename = "latest_ref")]
     pub latest_ref: String,
+    #[prop(rename = "sync_state")]
     pub sync_state: String,
+    #[prop(rename = "sync_message")]
     pub sync_message: String,
+    #[prop(rename = "lag_count")]
     pub lag_count: u32,
+    #[prop(rename = "managed_by_app")]
     pub managed_by_app: bool,
+    #[prop(rename = "can_check")]
     pub can_check: bool,
+    #[prop(rename = "can_sync")]
     pub can_sync: bool,
+    #[prop(rename = "symlink_source")]
     pub symlink_source: Option<String>,
+    #[prop(rename = "structure_status")]
     pub structure_status: String,
+    #[prop(rename = "structure_features")]
     pub structure_features: Vec<String>,
+    #[prop(rename = "structure_warnings")]
     pub structure_warnings: Vec<String>,
+    #[prop(rename = "manifest_title")]
     pub manifest_title: Option<String>,
+    #[prop(rename = "manifest_description")]
     pub manifest_description: Option<String>,
 }
 
@@ -106,9 +131,11 @@ pub struct DiagnosticDto {
 pub struct AssistantDto {
     pub name: String,
     pub path: String,
+    #[prop(rename = "ai_type")]
     pub ai_type: String,
     pub icon: String,
     pub exists: bool,
+    #[prop(rename = "supports_project_skills")]
     pub supports_project_skills: bool,
     pub skills: Vec<SkillDto>,
     pub diagnostics: Vec<DiagnosticDto>,
@@ -140,6 +167,7 @@ impl From<&sm::AIAssistant> for AssistantDto {
 #[derive(JsObject)]
 pub struct DashboardDto {
     pub assistants: Vec<AssistantDto>,
+    #[prop(rename = "library_skills")]
     pub library_skills: Vec<SkillDto>,
 }
 
@@ -165,7 +193,9 @@ pub struct ScenarioDto {
     pub id: String,
     pub name: String,
     pub description: String,
+    #[prop(rename = "skill_ids")]
     pub skill_ids: Vec<String>,
+    #[prop(rename = "created_at")]
     pub created_at: String,
 }
 

@@ -462,8 +462,6 @@ function renderDetailActions(row: Record<string, any>) {
 
 function renderSkills() {
   const rows = visibleRows();
-  const identityProbe = selectedIdentity();
-  console.log("renderSkills run, identity:", JSON.stringify(identityProbe));
   const style = skinStyle(skin());
   return (
     <View style={{ gap: 10 }}>
