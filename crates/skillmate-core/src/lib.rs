@@ -43,6 +43,7 @@ mod skill_trash;
 mod skillmate_manifest;
 mod update_preview;
 
+pub use database::{select_data_profile, DataProfile};
 pub use git_backup::GitBackup;
 pub use install_policy::{InstallPolicyConfig, InstallPolicyDecision, InstallPolicyFinding};
 pub use library_config::LibrarySettings;
@@ -301,6 +302,16 @@ pub fn rollback_skill_profile() -> Result<String, String> {
 
 pub fn get_all_assistants() -> Result<Vec<AIAssistant>, String> {
     run_exclusive_operation(scan_all_assistants)
+}
+
+/// 在同一次操作中读取助手和未分配的库内容，避免启用过程中重复或漏项。
+pub fn dashboard_inventory() -> Result<(Vec<AIAssistant>, Vec<Skill>), String> {
+    run_exclusive_operation(|db| {
+        Ok((
+            scan_all_assistants(db)?,
+            scan_unassigned_library_skills(db)?,
+        ))
+    })
 }
 
 /// 只读诊断，不创建目录，不执行启动维护。

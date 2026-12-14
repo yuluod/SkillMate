@@ -69,7 +69,9 @@ pub(super) struct ScannedBackupFile {
 
 pub(super) fn backup_exclusion_reason(name: &str) -> Option<&'static str> {
     let lower = name.to_ascii_lowercase();
-    if lower == ".skillmate-state.json" {
+    if lower == crate::managed_state::STATE_FILE_NAME
+        || lower == crate::managed_state::NSH_STATE_FILE_NAME
+    {
         return Some("managed_state");
     }
     if matches!(

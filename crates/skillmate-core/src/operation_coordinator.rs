@@ -1,7 +1,6 @@
 use crate::app_core::{assistant_definitions, is_managed_skill_path, managed_skill_roots};
 use crate::database::{
-    create_db_connection, data_directory, data_directory_path, open_db_connection,
-    open_readonly_db_connection,
+    create_db_connection, open_db_connection, open_readonly_db_connection, operation_lock_path,
 };
 use crate::managed_installation::{
     backfill_managed_roots, find_managed_installation, list_managed_roots,
@@ -40,10 +39,11 @@ struct OperationGuard {
 
 fn acquire_operation_lock() -> Result<OperationGuard, String> {
     let thread = map_operation_lock(OPERATION_LOCK.lock())?;
-    let file = acquire_file_lock(
-        &data_directory()?.join("operations.lock"),
-        Duration::from_secs(30),
-    )?;
+    let path = operation_lock_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let file = acquire_file_lock(&path, Duration::from_secs(30))?;
     Ok(OperationGuard {
         _file: file,
         _thread: thread,
@@ -54,8 +54,7 @@ fn acquire_operation_lock() -> Result<OperationGuard, String> {
 /// 锁文件不存在说明应用从未初始化，没有可竞争的写操作，直接放行且不创建任何东西。
 fn acquire_readonly_operation_lock() -> Result<Option<OperationGuard>, String> {
     let thread = map_operation_lock(OPERATION_LOCK.lock())?;
-    let Some(file) = acquire_readonly_lock_at(&data_directory_path().join("operations.lock"))?
-    else {
+    let Some(file) = acquire_readonly_lock_at(&operation_lock_path())? else {
         return Ok(None);
     };
     Ok(Some(OperationGuard {

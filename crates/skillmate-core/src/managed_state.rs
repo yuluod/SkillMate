@@ -6,6 +6,15 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub const STATE_FILE_NAME: &str = ".skillmate-state.json";
+pub const NSH_STATE_FILE_NAME: &str = ".skillmate-nsh-state.json";
+
+pub(crate) fn state_file_name() -> &'static str {
+    match crate::database::data_profile() {
+        crate::DataProfile::Default => STATE_FILE_NAME,
+        crate::DataProfile::Nsh => NSH_STATE_FILE_NAME,
+    }
+}
+
 pub const LIBRARY_OWNER_NAME: &str = "SkillMate";
 const STATE_SCHEMA_VERSION: u32 = 3;
 const MAX_FINGERPRINT_FILES: usize = 10_000;
@@ -37,7 +46,7 @@ impl ManagedStateCheckpoint {
     pub fn capture(root: &Path) -> Result<Self, String> {
         Ok(Self {
             state: read_managed_state(root)?,
-            state_file_existed: root.join(STATE_FILE_NAME).exists(),
+            state_file_existed: root.join(state_file_name()).exists(),
         })
     }
 
@@ -61,7 +70,7 @@ impl ManagedStateCheckpoint {
         if self.state_file_existed {
             write_managed_state(root, &self.state)
         } else {
-            let state_path = root.join(STATE_FILE_NAME);
+            let state_path = root.join(state_file_name());
             match fs::remove_file(&state_path) {
                 Ok(()) => Ok(()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -76,7 +85,7 @@ impl ManagedStateCheckpoint {
 }
 
 pub fn read_managed_state(root: &Path) -> Result<SkillMateState, String> {
-    let path = root.join(STATE_FILE_NAME);
+    let path = root.join(state_file_name());
     let content = match fs::read_to_string(&path) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -202,7 +211,7 @@ pub fn refresh_managed_skill_fingerprint(root: &Path, target_path: &Path) -> Res
 }
 
 fn write_managed_state(root: &Path, state: &SkillMateState) -> Result<(), String> {
-    let path = root.join(STATE_FILE_NAME);
+    let path = root.join(state_file_name());
     let content = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
     atomic_write(&path, content.as_bytes())
 }
@@ -658,7 +667,7 @@ mod tests {
     fn corrupted_state_is_reported_instead_of_becoming_empty_state() {
         let root = test_dir("corrupted");
         fs::create_dir_all(&root).unwrap();
-        fs::write(root.join(STATE_FILE_NAME), "not-json").unwrap();
+        fs::write(root.join(state_file_name()), "not-json").unwrap();
 
         let error = read_managed_state(&root).unwrap_err();
 

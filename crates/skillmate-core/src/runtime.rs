@@ -34,9 +34,15 @@ impl AppState {
     /// 严格启动，数据库或撤销暂存区不可用时向调用方返回原因。
     pub fn open() -> Result<Self, String> {
         let state = Self::load();
-        state.db.as_ref().map_err(Clone::clone)?;
-        state.trash.as_ref().map_err(Clone::clone)?;
+        state.check_ready()?;
         Ok(state)
+    }
+
+    /// 返回启动时记录的错误，供桌面端显示受限原因。
+    pub fn check_ready(&self) -> Result<(), String> {
+        self.db.as_ref().map_err(Clone::clone)?;
+        self.trash.as_ref().map_err(Clone::clone)?;
+        Ok(())
     }
 
     /// 桌面端允许受限启动，受影响的操作仍会返回原始错误。

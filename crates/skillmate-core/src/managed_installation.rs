@@ -218,7 +218,7 @@ impl ManagedMetadataCheckpoint {
     pub(crate) fn sidecar_paths(&self) -> Vec<PathBuf> {
         self.roots
             .iter()
-            .map(|(root, _)| root.join(crate::managed_state::STATE_FILE_NAME))
+            .map(|(root, _)| root.join(crate::managed_state::state_file_name()))
             .collect()
     }
 }
@@ -1382,7 +1382,7 @@ mod tests {
             installation.skill.content_hash,
             Some(content_fingerprint(&path).unwrap())
         );
-        assert!(!root.join(crate::managed_state::STATE_FILE_NAME).exists());
+        assert!(!root.join(crate::managed_state::state_file_name()).exists());
         assert_eq!(migrate_managed_installation_fingerprints(&db).unwrap().0, 0);
         verify_managed_content_unchanged(&db, &path).unwrap();
 
@@ -1416,7 +1416,7 @@ mod tests {
             );
         }
         assert!(verify_managed_content_unchanged(&db, &edited).is_err());
-        assert!(!root.join(crate::managed_state::STATE_FILE_NAME).exists());
+        assert!(!root.join(crate::managed_state::state_file_name()).exists());
         std::fs::remove_dir_all(root).unwrap();
     }
 

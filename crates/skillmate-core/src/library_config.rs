@@ -16,25 +16,26 @@ struct LibraryConfig {
     library_dir: String,
 }
 
-fn data_directory() -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("skillmate")
+fn library_variable() -> &'static str {
+    match crate::database::data_profile() {
+        crate::DataProfile::Default => "SKILLMATE_LIBRARY_DIR",
+        crate::DataProfile::Nsh => "SKILLMATE_NSH_LIBRARY_DIR",
+    }
 }
 
 fn config_path() -> PathBuf {
-    data_directory().join("config.json")
+    crate::database::data_directory_path().join("config.json")
 }
 
 fn default_library_root() -> PathBuf {
-    data_directory().join("skills")
+    crate::database::data_directory_path().join("skills")
 }
 
 pub fn configured_library_root() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("SKILLMATE_LIBRARY_DIR") {
+    if let Some(path) = std::env::var_os(library_variable()) {
         let path = PathBuf::from(path);
         if !path.is_absolute() {
-            return Err("SKILLMATE_LIBRARY_DIR 必须是绝对路径".to_string());
+            return Err(format!("{} 必须是绝对路径", library_variable()));
         }
         ensure_library_root_is_isolated(&path, &managed_skill_roots())?;
         return Ok(path);
@@ -63,13 +64,13 @@ pub fn configured_library_root() -> Result<PathBuf, String> {
 pub fn get_library_settings() -> Result<LibrarySettings, String> {
     Ok(LibrarySettings {
         path: configured_library_root()?.to_string_lossy().to_string(),
-        configurable: std::env::var_os("SKILLMATE_LIBRARY_DIR").is_none(),
+        configurable: std::env::var_os(library_variable()).is_none(),
     })
 }
 
 pub fn set_library_root(db: &Connection, value: &str) -> Result<LibrarySettings, String> {
-    if std::env::var_os("SKILLMATE_LIBRARY_DIR").is_some() {
-        return Err("统一库位置由 SKILLMATE_LIBRARY_DIR 环境变量控制".to_string());
+    if std::env::var_os(library_variable()).is_some() {
+        return Err(format!("统一库位置由 {} 环境变量控制", library_variable()));
     }
     let target = expand_path(value.trim());
     if !target.is_absolute() {

@@ -834,10 +834,7 @@ fn journal_directory() -> PathBuf {
     }
     #[cfg(not(test))]
     {
-        dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("skillmate")
-            .join("reconcile-journals")
+        crate::database::data_directory_path().join("reconcile-journals")
     }
 }
 

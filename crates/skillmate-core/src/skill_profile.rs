@@ -187,10 +187,7 @@ fn profile_issue(code: &str, message: &str) -> SkillSetProfileIssue {
 }
 
 pub(crate) fn profiles_path() -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("skillmate")
-        .join("skill-profiles.json")
+    crate::database::data_directory_path().join("skill-profiles.json")
 }
 
 fn empty_store() -> SkillSetProfileStore {

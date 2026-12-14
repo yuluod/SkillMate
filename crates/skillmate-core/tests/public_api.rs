@@ -43,11 +43,42 @@ mod isolated {
             .env("HOME", &root)
             .env("XDG_DATA_HOME", root.join("data"))
             .env("SKILLMATE_LIBRARY_DIR", root.join("library"))
+            .env_remove("SKILLMATE_NSH_LIBRARY_DIR")
             .output()
             .unwrap();
         fs::remove_dir_all(root).unwrap();
         assert!(output.status.success(), "{output:?}");
         assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+    }
+
+    #[test]
+    fn nsh_profile() {
+        run("nsh_profile", |home| {
+            use core::DataProfile;
+            core::select_data_profile(DataProfile::Nsh).unwrap();
+            core::doctor().unwrap();
+            assert_eq!(fs::read_dir(home).unwrap().count(), 0);
+            let data = dirs::data_dir().unwrap();
+            let primary = data.join("skillmate");
+            let nsh = data.join("skillmate-nsh");
+            let state = AppState::open().unwrap();
+            core::select_data_profile(DataProfile::Nsh).unwrap();
+            assert!(core::select_data_profile(DataProfile::Default).is_err());
+            assert!(nsh.join("data.db").is_file());
+            assert!(primary.join("operations.lock").is_file());
+            assert_eq!(
+                Path::new(&core::get_library_settings().unwrap().path),
+                nsh.join("skills")
+            );
+            let path = core::create_library_skill("writer".into(), "写作".into(), None).unwrap();
+            assert!(nsh.join("skills/.skillmate-nsh-state.json").is_file());
+            assert_eq!(core::dashboard_inventory().unwrap().1.len(), 1);
+            let receipt = core::trash_skill(&state, path).unwrap();
+            assert!(nsh.join("skills/.skillmate-nsh-trash").is_dir());
+            core::restore_trashed_skill(&state, receipt.token).unwrap();
+            assert_eq!(fs::read_dir(primary).unwrap().count(), 1);
+            assert!(!home.join("library/writer").exists());
+        });
     }
 
     #[test]

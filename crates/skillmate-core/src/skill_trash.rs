@@ -10,6 +10,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const TRASH_DIRECTORY: &str = ".skillmate-trash";
+fn trash_directory() -> &'static str {
+    match crate::database::data_profile() {
+        crate::DataProfile::Default => TRASH_DIRECTORY,
+        crate::DataProfile::Nsh => ".skillmate-nsh-trash",
+    }
+}
+
 const TRASH_OWNER_FILE: &str = ".owner";
 const TRASH_OWNER_VALUE: &str = "SkillMate managed trash v1\n";
 const TRASH_ENTRY_FILE: &str = ".skillmate-trash-entry.json";
@@ -63,7 +70,7 @@ impl SkillTrash {
             .ok_or_else(|| "Skill 目录名无效".to_string())?
             .to_string();
         let token = generate_id();
-        let trash_root = parent.join(TRASH_DIRECTORY);
+        let trash_root = parent.join(trash_directory());
         initialize_trash_root(&trash_root)?;
         let token_root = trash_root.join(&token);
         fs::create_dir(&token_root).map_err(|error| error.to_string())?;
@@ -186,7 +193,7 @@ pub fn restore_or_purge_abandoned_trash(db: &Connection) -> Result<(SkillTrash, 
     roots.sort();
     roots.dedup();
     for root in roots {
-        let trash_root = root.join(TRASH_DIRECTORY);
+        let trash_root = root.join(trash_directory());
         if !trash_root.is_dir() || !is_owned_trash_root(&trash_root) {
             continue;
         }
@@ -450,7 +457,7 @@ mod tests {
     fn startup_purges_incomplete_trash_without_touching_original() {
         let (db, root, skill) = managed_skill("incomplete");
         // 模拟「撤销记录已落盘、Skill 尚未移入」的崩溃窗口。
-        let trash_root = root.join(TRASH_DIRECTORY);
+        let trash_root = root.join(trash_directory());
         initialize_trash_root(&trash_root).unwrap();
         let token_root = trash_root.join("partial-token");
         fs::create_dir(&token_root).unwrap();
@@ -503,7 +510,7 @@ mod tests {
     #[test]
     fn startup_cleanup_removes_only_owned_abandoned_trash() {
         let (db, root, _skill) = managed_skill("unowned");
-        let trash_root = root.join(TRASH_DIRECTORY);
+        let trash_root = root.join(trash_directory());
         fs::create_dir_all(trash_root.join("stray")).unwrap();
         fs::write(trash_root.join(TRASH_OWNER_FILE), "not skillmate").unwrap();
 

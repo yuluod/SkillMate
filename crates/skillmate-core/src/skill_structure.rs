@@ -600,7 +600,10 @@ fn scan_safety(path: &Path, report: &mut SafetyScan, depth: usize) {
     for entry in entries.flatten() {
         let entry_path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if name == ".git" || name == STATE_FILE_NAME_FOR_SCAN {
+        if name == ".git"
+            || name == crate::managed_state::STATE_FILE_NAME
+            || name == crate::managed_state::NSH_STATE_FILE_NAME
+        {
             continue;
         }
         let Ok(metadata) = fs::symlink_metadata(&entry_path) else {
@@ -664,8 +667,6 @@ fn reserve_safety_scan_bytes(report: &mut SafetyScan, bytes: u64) -> bool {
         true
     }
 }
-
-const STATE_FILE_NAME_FOR_SCAN: &str = ".skillmate-state.json";
 
 fn is_dependency_manifest(name: &str) -> bool {
     matches!(

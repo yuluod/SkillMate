@@ -69,10 +69,42 @@ fn find_windows_path_key(
         .map_err(|error| error.to_string())
 }
 
-pub(crate) fn data_directory_path() -> PathBuf {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataProfile {
+    Default,
+    Nsh,
+}
+
+static PROFILE: std::sync::OnceLock<DataProfile> = std::sync::OnceLock::new();
+
+/// 必须在首次使用数据路径前选择，避免已打开的数据库与文件目录错配。
+pub fn select_data_profile(profile: DataProfile) -> Result<(), String> {
+    if *PROFILE.get_or_init(|| profile) != profile {
+        return Err("当前进程已使用其他数据目录".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn data_profile() -> DataProfile {
+    *PROFILE.get_or_init(|| DataProfile::Default)
+}
+
+fn profile_path(profile: DataProfile) -> PathBuf {
     dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("skillmate")
+        .join(match profile {
+            DataProfile::Default => "skillmate",
+            DataProfile::Nsh => "skillmate-nsh",
+        })
+}
+
+pub(crate) fn data_directory_path() -> PathBuf {
+    profile_path(data_profile())
+}
+
+// 各客户端均可修改相同的助手目录，沿用正式版的跨进程锁。
+pub(crate) fn operation_lock_path() -> PathBuf {
+    profile_path(DataProfile::Default).join("operations.lock")
 }
 
 pub(crate) fn data_directory() -> Result<PathBuf, String> {

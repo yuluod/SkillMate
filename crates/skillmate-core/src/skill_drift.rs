@@ -13,7 +13,13 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SKIPPED_SYNC_ENTRIES: &[&str] = &[".git", ".hg", ".svn", ".skillmate-state.json"];
+const SKIPPED_SYNC_ENTRIES: &[&str] = &[
+    ".git",
+    ".hg",
+    ".svn",
+    crate::managed_state::STATE_FILE_NAME,
+    crate::managed_state::NSH_STATE_FILE_NAME,
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
