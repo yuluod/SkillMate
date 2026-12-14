@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 独立版和 Tauri 随附的命令行程序统一更名为 `smcli`。旧命令 `skillmate-cli` 已移除，请同步更新脚本和已安装的 Agent Skill。
+
 ## [0.2.0] - 2026-12-03
 
 ### 新增

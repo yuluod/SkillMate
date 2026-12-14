@@ -173,7 +173,7 @@ pub(crate) fn open_readonly_db_connection_at(path: &Path) -> Result<Connection, 
         .map_err(|error| {
             format!(
                 "数据库需要写入恢复（可能存在遗留日志或损坏），\
-                 请先运行 skillmate-cli scan 或打开应用完成恢复后重试: {error}"
+                 请先运行 smcli scan 或打开应用完成恢复后重试: {error}"
             )
         })?;
     Ok(connection)

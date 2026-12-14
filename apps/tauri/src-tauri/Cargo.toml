@@ -21,11 +21,12 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-single-instance = "2"
 skillmate-core = { path = "../../../crates/skillmate-core" }
+skillmate-cli = { path = "../../cli" }
 serde_json = "1"
 
 [[bin]]
-name = "skillmate-cli"
-path = "src/bin/skillmate-cli.rs"
+name = "smcli"
+path = "src/bin/smcli.rs"
 
 [profile.dev]
 debug = 1

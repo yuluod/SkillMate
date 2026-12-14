@@ -40,16 +40,6 @@ pub struct DoctorReport {
     pub findings: Vec<DoctorFinding>,
 }
 
-impl DoctorReport {
-    pub fn exit_code(&self) -> i32 {
-        match self.status.as_str() {
-            "errors" => 2,
-            "warnings" => 1,
-            _ => 0,
-        }
-    }
-}
-
 pub fn collect_doctor_report(db: &Connection) -> Result<DoctorReport, String> {
     // 与 GUI 概览同一批只读扫描结果，保证 doctor 与桌面诊断口径一致。
     let assistants = scan_all_assistants_readonly(db)?;
@@ -113,7 +103,7 @@ fn build_doctor_report(
                 code: diagnostic.code.clone(),
                 path: diagnostic.path.clone(),
                 message: diagnostic.message.clone(),
-                suggestion: "修复目录权限或移除残留项后用 skillmate-cli scan 复查".into(),
+                suggestion: "修复目录权限或移除残留项后用 smcli scan 复查".into(),
             });
         }
         for skill in &assistant.skills {
@@ -130,7 +120,7 @@ fn build_doctor_report(
             code: "path_missing".into(),
             path: path.to_string_lossy().into_owned(),
             message: "登记的启用位置已不存在".into(),
-            suggestion: "用 skillmate-cli enable 重新启用，或在应用中停用该位置".into(),
+            suggestion: "用 smcli enable 重新启用，或在应用中停用该位置".into(),
         });
     }
 
@@ -185,7 +175,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
             } else {
                 "启用位置路径缺失，连接或内容已断链".into()
             },
-            suggestion: "用 skillmate-cli enable 重新启用，或在应用中停用该位置".into(),
+            suggestion: "用 smcli enable 重新启用，或在应用中停用该位置".into(),
         });
     }
     match skill.origin.sync_state.as_str() {
@@ -195,7 +185,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
             code: "source_missing".into(),
             path: path.clone(),
             message: "登记的来源已失联".into(),
-            suggestion: "确认来源路径后用 skillmate-cli add 重新添加".into(),
+            suggestion: "确认来源路径后用 smcli add 重新添加".into(),
         }),
         "failed" => push(DoctorFinding {
             severity: "warning".into(),
@@ -203,7 +193,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
             code: "probe_failed".into(),
             path: path.clone(),
             message: "来源检查失败，可能是暂时性问题".into(),
-            suggestion: "用 skillmate-cli maintain 重新检查".into(),
+            suggestion: "用 smcli maintain 重新检查".into(),
         }),
         _ => {}
     }
@@ -217,7 +207,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
                 "结构状态为 {}，不符合完整 Skill 规范",
                 skill.structure.structure_status
             ),
-            suggestion: "修复入口文档后用 skillmate-cli scan 复查".into(),
+            suggestion: "修复入口文档后用 smcli scan 复查".into(),
         });
     }
     if warnings
@@ -230,7 +220,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
             code: "managed_content_changed".into(),
             path: path.clone(),
             message: "本地内容与受管登记状态不一致".into(),
-            suggestion: "在应用更新预览中确认差异，或用 skillmate-cli verify 复核清单".into(),
+            suggestion: "在应用更新预览中确认差异，或用 smcli verify 复核清单".into(),
         });
     }
     if warnings
@@ -253,7 +243,7 @@ fn collect_skill_findings(skill: &Skill, in_library: bool, push: &mut impl FnMut
             code: "externally_managed".into(),
             path,
             message: "由外部工具或手工管理，SkillMate 不跟踪其更新".into(),
-            suggestion: "需要受管时用 skillmate-cli adopt 显式接管".into(),
+            suggestion: "需要受管时用 smcli adopt 显式接管".into(),
         });
     }
 }
@@ -329,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn healthy_library_reports_zero_exit_code() {
+    fn healthy_library_reports_healthy_status() {
         let report = build_doctor_report(
             &[assistant(vec![skill("/lib/writer")])],
             &[skill("/lib/writer")],
@@ -338,7 +328,6 @@ mod tests {
         );
         // 受管且结构完整的条目不产生任何 finding
         assert_eq!(report.status, "healthy");
-        assert_eq!(report.exit_code(), 0);
     }
 
     #[test]
@@ -354,7 +343,6 @@ mod tests {
             DirectoryLinkMode::Symlink,
         );
         assert_eq!(report.status, "errors");
-        assert_eq!(report.exit_code(), 2);
         assert!(report
             .findings
             .iter()
@@ -384,7 +372,6 @@ mod tests {
         });
         let report = build_doctor_report(&[host], &[external], &[], DirectoryLinkMode::Unavailable);
         assert_eq!(report.status, "warnings");
-        assert_eq!(report.exit_code(), 1);
         for category in [
             "structure",
             "drift",
@@ -405,5 +392,229 @@ mod tests {
             .findings
             .iter()
             .all(|finding| finding.severity == "warning"));
+    }
+
+    struct DoctorFixture {
+        root: PathBuf,
+        deployment_root: PathBuf,
+        library_path: PathBuf,
+        deployment_path: PathBuf,
+        db_file: PathBuf,
+    }
+
+    /// 登记完好的库 + 部署链接，删掉任意一边后即 doctor 要诊断的原始坏态。
+    fn doctor_readonly_fixture() -> Option<DoctorFixture> {
+        use crate::managed_installation::record_managed_root;
+        use crate::managed_state::{mark_managed_skill, LIBRARY_OWNER_NAME};
+
+        let root = std::env::temp_dir().join(format!(
+            "skillmate-doctor-readonly-{}-{}",
+            std::process::id(),
+            crate::app_core::generate_id()
+        ));
+        let library_root = root.join("a-library");
+        let deployment_root = root.join("z-deployments");
+        let library_path = library_root.join("writer");
+        let deployment_path = deployment_root.join("writer");
+        let db_file = root.join("data.db");
+        std::fs::create_dir_all(&library_path).unwrap();
+        std::fs::create_dir_all(&deployment_root).unwrap();
+        std::fs::write(library_path.join("SKILL.md"), "writer").unwrap();
+        if !crate::app_core::create_test_directory_symlink_or_skip(&library_path, &deployment_path)
+        {
+            let _ = std::fs::remove_dir_all(root);
+            return None;
+        }
+        {
+            let db = rusqlite::Connection::open(&db_file).unwrap();
+            db.execute_batch(
+                "CREATE TABLE managed_installations (
+                    skill_path TEXT PRIMARY KEY, assistant TEXT NOT NULL, source TEXT NOT NULL,
+                    source_kind TEXT NOT NULL, target_name TEXT NOT NULL, scope TEXT NOT NULL,
+                    install_mode TEXT NOT NULL, project_path TEXT, tracking_ref TEXT, subdir TEXT,
+                    resolved_ref TEXT, content_hash TEXT, installed_at TEXT NOT NULL
+                );
+                CREATE TABLE skill_origin_meta (
+                    skill_path TEXT PRIMARY KEY, origin_kind TEXT NOT NULL, origin_locator TEXT NOT NULL,
+                    resolved_locator TEXT NOT NULL, tracking_ref TEXT NOT NULL, installed_ref TEXT NOT NULL,
+                    latest_ref TEXT NOT NULL, sync_state TEXT NOT NULL, sync_message TEXT NOT NULL,
+                    lag_count INTEGER NOT NULL, last_probe_at INTEGER, last_sync_at INTEGER,
+                    managed_by_app INTEGER NOT NULL
+                );
+                CREATE TABLE skill_tags (
+                    skill_path TEXT PRIMARY KEY, tags TEXT, tags_json TEXT NOT NULL DEFAULT '[]'
+                );
+                CREATE TABLE managed_roots (
+                    root_path TEXT PRIMARY KEY, scope TEXT NOT NULL,
+                    project_path TEXT, updated_at TEXT NOT NULL
+                );
+                CREATE TABLE library_skills (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, library_path TEXT NOT NULL UNIQUE,
+                    source TEXT NOT NULL, source_kind TEXT NOT NULL, resolved_ref TEXT,
+                    content_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
+                CREATE TABLE skill_deployments (
+                    target_path TEXT PRIMARY KEY, skill_id TEXT NOT NULL, library_path TEXT NOT NULL,
+                    assistant TEXT NOT NULL, scope TEXT NOT NULL, project_path TEXT,
+                    deploy_mode TEXT NOT NULL, deployed_at TEXT NOT NULL,
+                    FOREIGN KEY(skill_id) REFERENCES library_skills(id) ON DELETE RESTRICT
+                );",
+            )
+            .unwrap();
+            mark_managed_skill(
+                &library_root,
+                LIBRARY_OWNER_NAME,
+                &library_path,
+                "local:/tmp/writer",
+            )
+            .unwrap();
+            mark_managed_skill(
+                &deployment_root,
+                "Codex",
+                &deployment_path,
+                &format!("symlink:{}", library_path.to_string_lossy()),
+            )
+            .unwrap();
+            record_managed_root(&db, &library_root, "library", None).unwrap();
+            record_managed_root(&db, &deployment_root, "global", None).unwrap();
+            db.execute(
+                "INSERT INTO library_skills VALUES (?, 'writer', ?, 'local:/tmp/writer', 'local',
+                 NULL, 'hash', 'now', 'now')",
+                rusqlite::params!["skill-1", library_path.to_string_lossy().to_string()],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO skill_deployments VALUES (?, 'skill-1', ?, 'Codex', 'global', NULL,
+                 'symlink', 'now')",
+                rusqlite::params![
+                    deployment_path.to_string_lossy().to_string(),
+                    library_path.to_string_lossy().to_string()
+                ],
+            )
+            .unwrap();
+        }
+        Some(DoctorFixture {
+            root,
+            deployment_root,
+            library_path,
+            deployment_path,
+            db_file,
+        })
+    }
+
+    fn run_doctor_collecting(db_file: &std::path::Path) -> Vec<(String, String)> {
+        let report = crate::operation_coordinator::run_readonly_operation_with(
+            || Ok(()),
+            || crate::database::open_readonly_db_connection_at(db_file),
+            crate::skill_doctor::collect_doctor_report,
+        )
+        .unwrap();
+        assert_eq!(report.status, "errors");
+        report
+            .findings
+            .into_iter()
+            .map(|finding| (finding.category, finding.path))
+            .collect()
+    }
+
+    /// 数据库文件字节、登记表行数与 sidecar 全部原样：doctor 不做恢复、迁移与清理。
+    fn assert_doctor_left_no_trace(fixture: &DoctorFixture, db_bytes_before: &[u8]) {
+        use crate::managed_installation::list_managed_installations;
+        use crate::managed_state::read_managed_state;
+
+        assert_eq!(
+            std::fs::read(&fixture.db_file).unwrap(),
+            db_bytes_before,
+            "data.db 内容被改动"
+        );
+        let verify = rusqlite::Connection::open(&fixture.db_file).unwrap();
+        assert_eq!(list_managed_installations(&verify).unwrap().len(), 2);
+        for (table, expected) in [("library_skills", 1i64), ("skill_deployments", 1)] {
+            assert_eq!(
+                verify
+                    .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row
+                        .get::<_, i64>(0))
+                    .unwrap(),
+                expected
+            );
+        }
+        assert_eq!(
+            read_managed_state(&fixture.deployment_root)
+                .unwrap()
+                .managed_skills
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn doctor_reports_broken_state_without_mutating_registration_or_files() {
+        let Some(fixture) = doctor_readonly_fixture() else {
+            return;
+        };
+        // 用户删掉库主副本后：部署链接悬挂、登记保持原样——正是 doctor 要报告的状态。
+        std::fs::remove_dir_all(&fixture.library_path).unwrap();
+        let db_bytes_before = std::fs::read(&fixture.db_file).unwrap();
+
+        let findings = run_doctor_collecting(&fixture.db_file);
+
+        for broken in [&fixture.deployment_path, &fixture.library_path] {
+            assert!(
+                findings.iter().any(|(category, path)| {
+                    category == "broken_deployment" && path == &broken.to_string_lossy()
+                }),
+                "缺少 {} 的断链 finding",
+                broken.to_string_lossy()
+            );
+        }
+        assert_eq!(
+            std::fs::read_link(&fixture.deployment_path).unwrap(),
+            fixture.library_path
+        );
+        assert_doctor_left_no_trace(&fixture, &db_bytes_before);
+        let _ = std::fs::remove_dir_all(fixture.root);
+    }
+
+    #[test]
+    fn doctor_reports_removed_deployment_target() {
+        let Some(fixture) = doctor_readonly_fixture() else {
+            return;
+        };
+        // 只删启用链接、主副本完好：路径整个消失，扫描按 exists/symlink 过滤收不到它，
+        // 必须靠原始登记核验出来。Windows 上目录链接须用 remove_dir，走跨平台删除工具。
+        crate::app_core::remove_path(&fixture.deployment_path).unwrap();
+        let db_bytes_before = std::fs::read(&fixture.db_file).unwrap();
+
+        let findings = run_doctor_collecting(&fixture.db_file);
+
+        assert!(findings.iter().any(|(category, path)| {
+            category == "broken_deployment" && path == &fixture.deployment_path.to_string_lossy()
+        }));
+        assert!(!findings.iter().any(|(category, path)| {
+            category == "broken_deployment" && path == &fixture.library_path.to_string_lossy()
+        }));
+        assert!(fixture.library_path.join("SKILL.md").is_file());
+        assert_doctor_left_no_trace(&fixture, &db_bytes_before);
+        let _ = std::fs::remove_dir_all(fixture.root);
+    }
+
+    #[test]
+    fn readonly_entry_points_leave_no_files_on_first_run() {
+        let root = std::env::temp_dir().join(format!(
+            "skillmate-doctor-first-run-{}-{}",
+            std::process::id(),
+            crate::app_core::generate_id()
+        ));
+        let lock =
+            crate::operation_coordinator::acquire_readonly_lock_at(&root.join("operations.lock"))
+                .unwrap();
+        assert!(lock.is_none());
+        let db = crate::database::open_readonly_db_connection_at(&root.join("data.db")).unwrap();
+        db.query_row("SELECT COUNT(*) FROM managed_installations", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .unwrap();
+        drop(db);
+        assert!(!root.exists(), "首次运行不应在磁盘留下任何文件");
     }
 }

@@ -3694,6 +3694,7 @@ name = "skillmate"
 version = "0.2.0"
 dependencies = [
  "serde_json",
+ "skillmate-cli",
  "skillmate-core",
  "tauri",
  "tauri-build",
@@ -3701,6 +3702,16 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+]
+
+[[package]]
+name = "skillmate-cli"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "skillmate-core",
+ "tempfile",
 ]
 
 [[package]]

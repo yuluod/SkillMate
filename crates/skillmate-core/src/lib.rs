@@ -4,7 +4,6 @@
 
 mod app_core;
 mod claude_marketplace;
-pub mod cli;
 mod database;
 mod finding_review;
 mod git_backup;
@@ -43,6 +42,7 @@ mod skill_trash;
 mod skillmate_manifest;
 mod update_preview;
 
+pub use app_core::expand_path;
 pub use database::{select_data_profile, DataProfile};
 pub use git_backup::GitBackup;
 pub use install_policy::{InstallPolicyConfig, InstallPolicyDecision, InstallPolicyFinding};
@@ -50,12 +50,12 @@ pub use library_config::LibrarySettings;
 pub use library_manifest::ImportPreview;
 pub use market::{MarketSearchResponse, MarketSkill};
 pub use project_inspection::{ProjectAssistantInspection, ProjectInspection, ProjectSkillEntry};
-pub use runtime::AppState;
+pub use runtime::{ensure_database, AppState};
 pub use scenario_manifest::ScenarioManifestPreview;
 pub use skill_doctor::{DoctorFinding, DoctorReport, DoctorSummary};
 pub use skill_drift::{DriftSyncAction, DriftSyncConflict, DriftSyncPreview};
 pub use skill_install::{InstallPreview, InstallResult, PreviewAction, PreviewConflict};
-pub use skill_install_source::InstallDetection;
+pub use skill_install_source::{is_git_install_source, InstallDetection};
 pub use skill_model::{
     AIAssistant, ProjectSkillTargetPreview, Skill, SkillDescriptor, SkillInventoryFields,
     SkillOriginFields, SkillScanDiagnostic, SkillStructureFields,
@@ -78,7 +78,7 @@ pub use skillmate_manifest::{
 };
 pub use update_preview::{FileChange, UpdateImpact, UpdatePreview};
 
-use app_core::{expand_path, managed_skill_roots, now_ms, project_skill_root_by_name};
+use app_core::{managed_skill_roots, now_ms, project_skill_root_by_name};
 use runtime::lock_app_db;
 
 use install_policy::{load_install_policy, save_install_policy};
@@ -319,12 +319,19 @@ pub fn doctor() -> Result<DoctorReport, String> {
     operation_coordinator::run_readonly_operation(skill_doctor::collect_doctor_report)
 }
 
-fn check_known_skills() -> Result<Vec<operation_coordinator::SkillCheckResult>, String> {
+/// 每条路径是否有可用更新，检查失败时保留原因。
+pub type SkillUpdateCheck = (String, Result<bool, String>);
+
+/// 强制检查所有已知 Skill。
+pub fn check_known_skills() -> Result<Vec<SkillUpdateCheck>, String> {
     let paths = run_exclusive_operation(collect_known_skill_paths)?
         .into_iter()
         .map(PathBuf::from)
         .collect::<Vec<_>>();
-    check_skill_updates(&paths, true)
+    Ok(check_skill_updates(&paths, true)?
+        .into_iter()
+        .map(|(path, result)| (path, result.map(|info| info.has_update)))
+        .collect())
 }
 
 /// 返回完整统一库，包括已经启用的 Skill。

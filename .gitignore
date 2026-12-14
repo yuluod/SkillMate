@@ -4,6 +4,7 @@ node_modules/
 
 # Build output
 dist/
+apps/cli/target/
 apps/tauri/src-tauri/target/
 crates/*/target/
 apps/tauri/src-tauri/gen/schemas/

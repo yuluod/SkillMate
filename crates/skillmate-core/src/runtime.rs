@@ -5,7 +5,8 @@ use rusqlite::Connection;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 // 初始化本身也要取得操作锁，因此必须在进入正常操作的临界区之前完成。
-pub(crate) fn ensure_database() -> Result<(), String> {
+/// 初始化数据库并恢复未完成的事务。只读诊断应直接调用 `doctor()`。
+pub fn ensure_database() -> Result<(), String> {
     static STARTUP: OnceLock<Result<(), String>> = OnceLock::new();
     STARTUP
         .get_or_init(|| {

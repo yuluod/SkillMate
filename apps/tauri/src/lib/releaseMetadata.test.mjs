@@ -154,12 +154,13 @@ test("Tauri bundle identifier 不应使用 .app 结尾", () => {
 test("Windows 桌面程序不应打开控制台且 NSIS 必须使用产品图标", () => {
   const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
   const desktopEntry = readText("apps/tauri/src-tauri/src/main.rs");
-  const cliEntry = readText("apps/tauri/src-tauri/src/bin/skillmate-cli.rs");
+  const cliEntry = readText("apps/tauri/src-tauri/src/bin/smcli.rs");
 
   assert.match(
     desktopEntry,
     /#!\[cfg_attr\(not\(debug_assertions\), windows_subsystem = "windows"\)\]/
   );
+  assert.equal(cliEntry, readText("apps/cli/src/main.rs"));
   assert.doesNotMatch(cliEntry, /windows_subsystem\s*=\s*"windows"/);
   assert.equal(tauriConfig.bundle.windows.nsis.installerIcon, "icons/icon.ico");
   assert.equal(tauriConfig.bundle.windows.nsis.uninstallerIcon, "icons/icon.ico");

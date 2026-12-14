@@ -1,0 +1,21 @@
+[package]
+name = "skillmate-cli"
+version = "0.2.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "smcli"
+path = "src/main.rs"
+
+[dependencies]
+skillmate-core = { path = "../../crates/skillmate-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

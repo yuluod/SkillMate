@@ -9,7 +9,7 @@ use skillmate_core::{
     SkillSnapshot, SkillValidationReport, Tag, TrashReceipt, UpdatePreview,
 };
 pub use skillmate_core::{
-    cli, AIAssistant, ProjectSkillTargetPreview, Skill, SkillInventoryFields, SkillOriginFields,
+    AIAssistant, ProjectSkillTargetPreview, Skill, SkillInventoryFields, SkillOriginFields,
     SkillScanDiagnostic, SkillStructureFields,
 };
 use std::process::Command;

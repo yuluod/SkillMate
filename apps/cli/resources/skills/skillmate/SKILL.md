@@ -5,11 +5,11 @@ description: 使用 SkillMate CLI 盘点、添加、接管和启用本机 Agent 
 
 # SkillMate
 
-使用 `skillmate-cli` 管理目录型 Agent Skills。本 Skill 用于操作 SkillMate，不用于指导修改 SkillMate 项目代码。
+使用 `smcli` 管理目录型 Agent Skills。本 Skill 用于操作 SkillMate，不用于指导修改 SkillMate 项目代码。
 
 ## 准备
 
-先运行 `skillmate-cli --help` 确认可执行文件及当前支持的命令。若命令不可用，说明需要安装或提供 CLI 路径，不假定安装桌面应用后 CLI 已在 PATH 中。需要解析输出时，对支持的命令使用 `--json`。
+先运行 `smcli --help` 确认可执行文件及当前支持的命令。若命令不可用，说明需要安装或提供 CLI 路径，不假定安装桌面应用后 CLI 已在 PATH 中。需要解析输出时，对支持的命令使用 `--json`。
 
 ## 选择操作
 

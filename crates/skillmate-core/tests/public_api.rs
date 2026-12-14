@@ -145,13 +145,9 @@ mod isolated {
             assert!(!library.exists());
             assert!(core::list_library_skills().unwrap().is_empty());
             let preview = core::preview_install_skill(options.clone()).unwrap();
-            core::cli::run(vec![
-                "add".into(),
-                options.package.clone(),
-                "--plan-token".into(),
-                preview.plan_token,
-            ])
-            .unwrap();
+            let installed =
+                core::try_install_skill(options.clone().with_plan(preview.plan_token)).unwrap();
+            assert!(installed.success, "{}", installed.message);
             let enable = InstallPreviewOptions {
                 package: library.display().to_string(),
                 assistant_name: "Codex".into(),
