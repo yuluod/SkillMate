@@ -1,0 +1,15 @@
+{
+  "name": "SkillMate NSH",
+  "id": "io.github.yuluod.skillmate.nsh.preview",
+  "version": "0.3.0",
+  "build": 5,
+  "rust": ".",
+  "theme": "theme-ledger.json",
+  "icon": { "windows": "app-icon.png" },
+  "singleInstance": true,
+  "locales": ["zh-CN", "en"],
+  "window": {
+    "defaultSize": { "width": 1000, "height": 700 },
+    "minSize": { "width": 800, "height": 500 }
+  }
+}
