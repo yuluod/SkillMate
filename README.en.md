@@ -323,6 +323,8 @@ Natural-language or complex inputs that cannot be classified by local rules may 
 
 ## Local development
 
+Tauri remains the default desktop client. The [NSH preview](apps/nsh/README.md) uses the same Rust core. Install NSH CLI 0.9.0 and run `pnpm dev:nsh`. The preview stores its data in `skillmate-nsh`. Both clients access the same assistant directories. Keep their library roots separate.
+
 You need Node.js 26.x LTS, pnpm 12.18.0, Rust, and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
 See the [development environment guide](CONTRIBUTING.md#开发环境) for Node.js, Corepack, and pnpm setup.
 

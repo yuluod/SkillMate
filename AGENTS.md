@@ -19,6 +19,8 @@
 
 ## 界面与文档
 
+- NSH 客户端位于 `apps/nsh/`，原生桥接只调用 `skillmate-core` 公共接口。保留独立的数据目录和应用标识。NSH 文案同步维护 `apps/nsh/locales/` 内两种语言，验证命令见 `apps/nsh/README.md`。
+
 - 共享表单、页面标题和列表优先复用现有组件与 CSS Token；复古主题的直角不应被通用圆角覆盖。
 - 用户文案同步维护 `src/locales/zh-CN.js` 和 `src/locales/en.js`；改变用户流程时同步相关中英文 README。
 - `PRODUCT.md` 和 `DESIGN.md` 记录持续有效的约束；个人截图与设计过程记录放在已忽略的 `.impeccable/`，不复制全局 Skill 到仓库。

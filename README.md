@@ -328,6 +328,8 @@ SkillMate 当前专注于目录型 Agent Skills，暂不提供：
 
 ## 本地开发
 
+默认桌面端仍使用 Tauri。仓库也提供共享 Rust Core 的 [NSH 预览客户端](apps/nsh/README.md)。安装 NSH CLI 0.9.0 后运行 `pnpm dev:nsh`。预览版使用独立的 `skillmate-nsh` 数据目录，两个客户端仍会访问同一批助手目录。请勿将两者的统一库指向同一路径。
+
 需要 Node.js 26.x LTS、pnpm 12.18.0、Rust，以及当前系统对应的 [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)。
 Node.js、Corepack 与 pnpm 的配置步骤见[开发环境](CONTRIBUTING.md#开发环境)。
 

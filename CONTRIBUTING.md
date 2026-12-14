@@ -4,6 +4,8 @@
 
 ## 开发环境
 
+默认使用 Tauri。开发 [NSH 客户端](apps/nsh/README.md) 另需 NSH CLI 0.9.0。两个客户端通过 Cargo 路径依赖复用 `crates/skillmate-core`，各自维护锁文件。Core 的依赖变化时也要检查 `apps/nsh/Cargo.lock`。修改 NSH 或共享接口后运行 `pnpm check:nsh`、`pnpm test:nsh` 和 `pnpm build:nsh`。主仓 CI 的 NSH 任务只覆盖 Rust 桥接。
+
 - Node.js 26.x LTS（见 `.nvmrc`）
 - pnpm 12.18.0（见 `package.json#packageManager`）
 - Rust 1.100.0（见 `rust-toolchain.toml`）
