@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="src-tauri/icons/icon.png" alt="SkillMate" width="128" />
+  <img src="apps/tauri/src-tauri/icons/icon.png" alt="SkillMate" width="128" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/yuluod/SkillMate/actions/workflows/ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/yuluod/SkillMate/actions/workflows/release.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/tauri-ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/tauri-ci.yml/badge.svg?branch=main" alt="Tauri CI" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/nsh-ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/nsh-ci.yml/badge.svg?branch=main" alt="NSH CI" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/tauri-release.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/tauri-release.yml/badge.svg" alt="Release" /></a>
   <a href="https://github.com/yuluod/SkillMate/releases/latest"><img src="https://img.shields.io/github/v/release/yuluod/SkillMate?sort=semver" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yuluod/SkillMate" alt="License" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-59636e" alt="macOS, Windows and Linux" />
@@ -260,22 +261,24 @@ SkillMate 可以通过 GitHub Releases 和 Tauri updater 检查、验证并安�
 
 ## 命令行
 
-仓库同时提供 `skillmate-cli`，用于盘点、脚本化管理和声明式对齐：
+[smcli](apps/cli/) 可以独立构建，也随 Tauri 桌面版打包。两种入口默认使用同一份 `skillmate` 数据。NSH 预览版使用独立的 `skillmate-nsh` 数据目录。
+
+在仓库根目录运行 `cargo install --locked --path apps/cli`，即可将命令安装到 Cargo 的二进制目录。仅开发 CLI 时无需 Node.js、Tauri 或 NSH。可先用 `cargo run --locked --manifest-path apps/cli/Cargo.toml -- --help` 查看命令。
 
 ```text
-skillmate-cli scan [--json]
-skillmate-cli list [--json]
-skillmate-cli project <项目目录> [--json]
-skillmate-cli doctor [--json]
-skillmate-cli add <来源> [--source git|local|claude_marketplace] [--skill <相对路径>]... [--plan-token <令牌>] [--json]
-skillmate-cli enable <统一库Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]
-skillmate-cli adopt <Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]
-skillmate-cli maintain [--json]
-skillmate-cli library [--set <绝对路径>] [--json]
-skillmate-cli agent-skill [--install <Skills根目录>]
-skillmate-cli plan <skillmate.toml> [--json]
-skillmate-cli verify <skillmate.toml> [--json]
-skillmate-cli apply <skillmate.toml> --plan-token <令牌> [--json]
+smcli scan [--json]
+smcli list [--json]
+smcli project <项目目录> [--json]
+smcli doctor [--json]
+smcli add <来源> [--source git|local|claude_marketplace] [--skill <相对路径>]... [--plan-token <令牌>] [--json]
+smcli enable <统一库Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]
+smcli adopt <Skill目录> --assistant <Agent> [--project <项目目录>] [--plan-token <令牌>] [--json]
+smcli maintain [--json]
+smcli library [--set <绝对路径>] [--json]
+smcli agent-skill [--install <Skills根目录>]
+smcli plan <skillmate.toml> [--json]
+smcli verify <skillmate.toml> [--json]
+smcli apply <skillmate.toml> --plan-token <令牌> [--json]
 ```
 
 `add`、`enable` 和 `adopt` 采用两阶段写入：第一次运行生成计划，确认后重复原命令并附带输出的 `plan-token`。声明式流程先运行 `plan`，再把令牌交给 `apply`。来源、目标、策略或当前状态变化后，旧令牌会失效。
@@ -284,16 +287,16 @@ skillmate-cli apply <skillmate.toml> --plan-token <令牌> [--json]
 
 ```bash
 # 先预览
-skillmate-cli add example/skills --skill skills/writer
+smcli add example/skills --skill skills/writer
 
 # 确认后重复原参数并附带令牌
-skillmate-cli add example/skills --skill skills/writer --plan-token <令牌>
+smcli add example/skills --skill skills/writer --plan-token <令牌>
 
 # 查看某个项目中各 Agent 实际生效的 Skills
-skillmate-cli project /path/to/project
+smcli project /path/to/project
 
 # 将统一库中的 Skill 启用到 Codex 项目
-skillmate-cli enable /path/to/library/writer --assistant Codex --project /path/to/project
+smcli enable /path/to/library/writer --assistant Codex --project /path/to/project
 ```
 
 `agent-skill --install` 可以把随应用提供的 SkillMate Agent Skill 安装到指定 Skills 根目录；如果目标已经存在，包括断开的软连接，命令会拒绝覆盖。
@@ -329,6 +332,8 @@ SkillMate 当前专注于目录型 Agent Skills，暂不提供：
 ## 本地开发
 
 默认桌面端仍使用 Tauri。仓库也提供共享 Rust Core 的 [NSH 预览客户端](apps/nsh/README.md)。安装 NSH CLI 0.9.0 后运行 `pnpm dev:nsh`。预览版使用独立的 `skillmate-nsh` 数据目录，两个客户端仍会访问同一批助手目录。请勿将两者的统一库指向同一路径。
+
+两个客户端分别位于 `apps/tauri/` 和 `apps/nsh/`，共享 `crates/skillmate-core/`。根目录的 `pnpm dev` 和 `pnpm build` 默认调用 Tauri。也可以明确运行 `pnpm dev:tauri` 或 `pnpm dev:nsh`。独立测试与发布方式见[贡献指南](CONTRIBUTING.md#客户端开发与发布)。
 
 需要 Node.js 26.x LTS、pnpm 12.18.0、Rust，以及当前系统对应的 [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)。
 Node.js、Corepack 与 pnpm 的配置步骤见[开发环境](CONTRIBUTING.md#开发环境)。

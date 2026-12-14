@@ -45,7 +45,7 @@ SkillMate 的差异化不是替代所有生态安装器，而是将严格的 Age
 
 - 当前功能与边界记录在 `README.md`。
 - 安装策略、结构校验、来源追踪、事务恢复和 Git 备份均有仓库内实现及测试。
-- `src/assets/brands/` 包含现有 Agent 品牌资产。
+- `apps/tauri/src/assets/brands/` 包含现有 Agent 品牌资产。
 - 当前没有客户案例、性能基准或商业化证明，界面不得虚构这些内容。
 
 ## Product Principles

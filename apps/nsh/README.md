@@ -21,3 +21,5 @@
 预览版使用独立应用标识。系统应用数据目录下的 `skillmate-nsh/` 保存数据库、配置、技能集和恢复日志，默认库在 `skillmate-nsh/skills`，可用 `SKILLMATE_NSH_LIBRARY_DIR` 指定绝对路径。Tauri 和 CLI 仍用 `skillmate/` 与 `SKILLMATE_LIBRARY_DIR`。原 NSH 仓库该版本的源码也使用 `skillmate/`，本次不会自动迁移旧库或接管旧连接。
 
 两端能看到同一批助手目录，共用 `skillmate/operations.lock`，各自记录管理状态和撤销内容。请为两个客户端选择不同的统一库，并用创建连接的客户端管理该连接。预览版不连接原仓库的自动更新源，也不参与主仓 Tauri 发版。
+
+`nsh.json` 的 `version` 是应用版本，与 NSH CLI 和 `nsh-core` 的框架版本独立。推送匹配应用版本的 `nsh-vX.Y.Z` 标签会触发 [NSH 独立发布](../../.github/workflows/nsh-release.yml)，生成 macOS ARM64、Windows x64 和 Linux x64 安装包及 SHA-256 校验文件，发布为 GitHub 预览版。

@@ -202,7 +202,7 @@ URL 参数优先级高于 localStorage，但不写回 localStorage。
 
 ## i18n
 
-外观与列表相关文案在 `src/locales/zh-CN.js` 和 `src/locales/en.js` 中同步提供：
+外观与列表相关文案在 `apps/tauri/src/locales/zh-CN.js` 和 `apps/tauri/src/locales/en.js` 中同步提供：
 
 - `settings.appearance` / `settings.appearanceHint`
 - `settings.skin` / `settings.skin.{ledger,standard,cardbox}` / `settings.skin.{ledger,standard,cardbox}Hint`
@@ -212,10 +212,10 @@ URL 参数优先级高于 localStorage，但不写回 localStorage。
 
 ## 涉及文件
 
-- `index.html` — 方向契约注释
-- `src/App.jsx` — 皮肤状态、持久化、URL 覆盖、深链
-- `src/styles.css` — 三套皮肤 token、安静列表、签章、皮肤选择器、皮肤特有材质
-- `src/components/InventoryViews.jsx` — SkillsView / UpdatesView / AssistantsView 列表行与详情栏
-- `src/components/SettingsView.jsx` — 外观设置 tab
-- `src/components/DashboardView.jsx` — 可跳转状态摘要、待办与常用入口
-- `src/locales/zh-CN.js` / `src/locales/en.js` — 外观与列表文案
+- `apps/tauri/index.html` — 方向契约注释
+- `apps/tauri/src/App.jsx` — 皮肤状态、持久化、URL 覆盖、深链
+- `apps/tauri/src/styles.css` — 三套皮肤 token、安静列表、签章、皮肤选择器、皮肤特有材质
+- `apps/tauri/src/components/InventoryViews.jsx` — SkillsView / UpdatesView / AssistantsView 列表行与详情栏
+- `apps/tauri/src/components/SettingsView.jsx` — 外观设置 tab
+- `apps/tauri/src/components/DashboardView.jsx` — 可跳转状态摘要、待办与常用入口
+- `apps/tauri/src/locales/zh-CN.js` / `apps/tauri/src/locales/en.js` — 外观与列表文案

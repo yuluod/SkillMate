@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="src-tauri/icons/icon.png" alt="SkillMate" width="128" />
+  <img src="apps/tauri/src-tauri/icons/icon.png" alt="SkillMate" width="128" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/yuluod/SkillMate/actions/workflows/ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/yuluod/SkillMate/actions/workflows/release.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/tauri-ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/tauri-ci.yml/badge.svg?branch=main" alt="Tauri CI" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/nsh-ci.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/nsh-ci.yml/badge.svg?branch=main" alt="NSH CI" /></a>
+  <a href="https://github.com/yuluod/SkillMate/actions/workflows/tauri-release.yml"><img src="https://github.com/yuluod/SkillMate/actions/workflows/tauri-release.yml/badge.svg" alt="Release" /></a>
   <a href="https://github.com/yuluod/SkillMate/releases/latest"><img src="https://img.shields.io/github/v/release/yuluod/SkillMate?sort=semver" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yuluod/SkillMate" alt="License" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-59636e" alt="macOS, Windows and Linux" />
@@ -255,22 +256,24 @@ A project-managed Skill can be exported to `skillmate.toml` in the project root.
 
 ## Command line
 
-The repository also includes `skillmate-cli` for inventory, scripted management, and declarative reconciliation:
+[smcli](apps/cli/) builds independently and ships with the Tauri desktop app. Both versions use the same `skillmate` data by default. The NSH preview uses its own `skillmate-nsh` data directory.
+
+Run `cargo install --locked --path apps/cli` from the repository root to install the command in Cargo’s binary directory. CLI development requires no Node.js, Tauri, or NSH installation. To preview the commands, run `cargo run --locked --manifest-path apps/cli/Cargo.toml -- --help`.
 
 ```text
-skillmate-cli scan [--json]
-skillmate-cli list [--json]
-skillmate-cli project <project-directory> [--json]
-skillmate-cli doctor [--json]
-skillmate-cli add <source> [--source git|local|claude_marketplace] [--skill <relative-path>]... [--plan-token <token>] [--json]
-skillmate-cli enable <library-skill-directory> --assistant <Agent> [--project <project-directory>] [--plan-token <token>] [--json]
-skillmate-cli adopt <skill-directory> --assistant <Agent> [--project <project-directory>] [--plan-token <token>] [--json]
-skillmate-cli maintain [--json]
-skillmate-cli library [--set <absolute-path>] [--json]
-skillmate-cli agent-skill [--install <skills-root>]
-skillmate-cli plan <skillmate.toml> [--json]
-skillmate-cli verify <skillmate.toml> [--json]
-skillmate-cli apply <skillmate.toml> --plan-token <token> [--json]
+smcli scan [--json]
+smcli list [--json]
+smcli project <project-directory> [--json]
+smcli doctor [--json]
+smcli add <source> [--source git|local|claude_marketplace] [--skill <relative-path>]... [--plan-token <token>] [--json]
+smcli enable <library-skill-directory> --assistant <Agent> [--project <project-directory>] [--plan-token <token>] [--json]
+smcli adopt <skill-directory> --assistant <Agent> [--project <project-directory>] [--plan-token <token>] [--json]
+smcli maintain [--json]
+smcli library [--set <absolute-path>] [--json]
+smcli agent-skill [--install <skills-root>]
+smcli plan <skillmate.toml> [--json]
+smcli verify <skillmate.toml> [--json]
+smcli apply <skillmate.toml> --plan-token <token> [--json]
 ```
 
 `add`, `enable`, and `adopt` use a two-phase write flow. The first invocation produces a plan; after confirmation, repeat the same command with the emitted `plan-token`. Declarative operations run `plan` first and pass its token to `apply`. A change to the source, target, policy, or current state invalidates an older token.
@@ -279,16 +282,16 @@ Examples:
 
 ```bash
 # Preview the operation
-skillmate-cli add example/skills --skill skills/writer
+smcli add example/skills --skill skills/writer
 
 # Repeat the same arguments with the confirmed token
-skillmate-cli add example/skills --skill skills/writer --plan-token <token>
+smcli add example/skills --skill skills/writer --plan-token <token>
 
 # Inspect the Skills that are effective for each agent in a project
-skillmate-cli project /path/to/project
+smcli project /path/to/project
 
 # Enable a library Skill in a Codex project
-skillmate-cli enable /path/to/library/writer --assistant Codex --project /path/to/project
+smcli enable /path/to/library/writer --assistant Codex --project /path/to/project
 ```
 
 `agent-skill --install` installs the bundled SkillMate Agent Skill into a specified Skills root. If the destination already exists, including as a broken symbolic link, the command refuses to overwrite it.
@@ -324,6 +327,8 @@ Natural-language or complex inputs that cannot be classified by local rules may 
 ## Local development
 
 Tauri remains the default desktop client. The [NSH preview](apps/nsh/README.md) uses the same Rust core. Install NSH CLI 0.9.0 and run `pnpm dev:nsh`. The preview stores its data in `skillmate-nsh`. Both clients access the same assistant directories. Keep their library roots separate.
+
+The clients in `apps/tauri/` and `apps/nsh/` share `crates/skillmate-core/`. Root commands `pnpm dev` and `pnpm build` default to Tauri. Use `pnpm test:tauri` and `pnpm test:nsh` to test each client independently. Tags `vX.Y.Z` publish Tauri releases. Tags `nsh-vX.Y.Z` publish NSH prereleases without changing the Tauri update channel.
 
 You need Node.js 26.x LTS, pnpm 12.18.0, Rust, and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
 See the [development environment guide](CONTRIBUTING.md#开发环境) for Node.js, Corepack, and pnpm setup.

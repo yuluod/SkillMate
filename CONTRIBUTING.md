@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-默认使用 Tauri。开发 [NSH 客户端](apps/nsh/README.md) 另需 NSH CLI 0.9.0。两个客户端通过 Cargo 路径依赖复用 `crates/skillmate-core`，各自维护锁文件。Core 的依赖变化时也要检查 `apps/nsh/Cargo.lock`。修改 NSH 或共享接口后运行 `pnpm check:nsh`、`pnpm test:nsh` 和 `pnpm build:nsh`。主仓 CI 的 NSH 任务只覆盖 Rust 桥接。
+默认使用 Tauri。开发 [NSH 客户端](apps/nsh/README.md) 另需 NSH CLI 0.9.0。Tauri、NSH 和 CLI 通过 Cargo 路径依赖复用 `crates/skillmate-core`，各自维护锁文件。Core 的依赖变化时要检查三个客户端的 `Cargo.lock`。修改 NSH 或共享接口后运行 `pnpm check:nsh`、`pnpm test:nsh` 和 `pnpm build:nsh`。NSH CI 覆盖 Rust 桥接、类型检查、无头界面测试和资源构建。
 
 - Node.js 26.x LTS（见 `.nvmrc`）
 - pnpm 12.18.0（见 `package.json#packageManager`）
@@ -41,15 +41,29 @@ Windows 的启用与接管依赖目录软链接权限，请先开启开发者模
 Git 测试会创建多个本地仓库；资源紧张时可用 `-- --test-threads=2` 限制测试并行数，
 但不要用跳过失败测试代替完整验证。
 
-`src-tauri/gen/schemas/` 是 Tauri 自动生成的编辑器 schema，不纳入版本控制。
+`apps/tauri/src-tauri/gen/schemas/` 是 Tauri 自动生成的编辑器 schema，不纳入版本控制。
 首次运行 `pnpm dev` 或执行 Rust 构建后会生成，无需手工编辑。
+
+## 客户端开发与发布
+
+| 入口 | 开发 | 测试 | 打包 |
+| --- | --- | --- | --- |
+| `apps/tauri/` | `pnpm dev:tauri` | `pnpm test:tauri` | `pnpm build:tauri` |
+| `apps/nsh/` | `pnpm dev:nsh` | `pnpm test:nsh` | `pnpm package:nsh --target macos` |
+| `apps/cli/` | `pnpm dev:cli --help` | `pnpm test:cli` | `pnpm build:cli` |
+
+以上命令在根目录执行。也可在 `apps/tauri` 执行 `pnpm dev`，在 `apps/nsh` 执行 `nsh dev`。`pnpm test` 验证 Core、CLI 和 Tauri。共享 Core 变更会触发四套 CI。Tauri 随包交付 CLI，因此 CLI 变更也触发 Tauri CI。
+
+- Tauri 使用 `vX.Y.Z` 标签，版本见 `apps/tauri/package.json`、`apps/tauri/src-tauri/tauri.conf.json` 和同目录的 Cargo 文件。正式发布沿用签名及 `latest.json` 更新机制。
+- NSH 使用 `nsh-vX.Y.Z` 标签，应用版本取自 `apps/nsh/nsh.json`。只有主分支历史中的提交可发布。三个平台均打包成功后创建 GitHub 预发布，保留 Tauri 的最新正式版。
+- NSH 框架升级时同步更新 `apps/nsh/Cargo.toml`、锁文件及 `.github/actions/setup-nsh/action.yml` 的 CLI 版本和三个官方归档的 SHA-256。
 
 ## Rust 工程边界
 
-`crates/skillmate-core` 负责业务规则、存储、操作协调和 CLI 命令逻辑，可独立测试，无需 Tauri。
-`src-tauri` 通过本地路径依赖调用 Core，负责桌面命令适配、后台调度、托盘和桌面及 CLI 的二进制入口。
-两者分别维护 `Cargo.lock`。在仓库根目录运行 `pnpm dev` 开发桌面应用，`pnpm build` 打包，
-`pnpm rust:test` 验证两个 Rust 工程，`pnpm rust:test:core` 单独验证业务逻辑。
+- `crates/skillmate-core` 负责业务规则、存储、路径解析和操作协调。运行 `pnpm rust:test:core` 单独验证。
+- `apps/cli` 负责命令解析、输出、退出码和内置 Agent Skill。在该目录运行 `cargo run --locked -- doctor --json`、`cargo test --locked` 或 `cargo build --release --locked`，无需 Node.js 或桌面框架。
+- `apps/tauri/src-tauri` 负责桌面命令适配、后台调度和托盘。随包的 `smcli` 入口直接调用 `skillmate_cli::main()`，与独立版本共用命令实现和默认数据目录。CLI 目前随 Tauri 发布。
+- `apps/nsh` 使用独立的 `skillmate-nsh` 数据目录。通过 `pnpm test:nsh` 单独验证。
 
 ### 使用 Core 接口
 
@@ -67,7 +81,7 @@ cargo install cargo-sweep
 pnpm rust:sweep
 ```
 
-该命令删除 `src-tauri/target` 中超过 14 天未使用的产物。它不处理
+该命令删除 `apps/tauri/src-tauri/target` 中超过 14 天未使用的产物。它不处理
 `target/debug/incremental`，该目录的旧增量会话需另行删除；删除后下次构建会重新生成缓存。
 
 ## 本地验证
@@ -78,9 +92,12 @@ pnpm frontend:build
 cargo fmt --manifest-path crates/skillmate-core/Cargo.toml -- --check
 cargo clippy --manifest-path crates/skillmate-core/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast
+cargo fmt --manifest-path apps/cli/Cargo.toml -- --check
+cargo clippy --manifest-path apps/cli/Cargo.toml --all-targets --locked -- -D warnings
+pnpm test:cli
+cargo fmt --manifest-path apps/tauri/src-tauri/Cargo.toml -- --check
+cargo clippy --manifest-path apps/tauri/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked --no-fail-fast
 ```
 
 ## Pull Request 要求
