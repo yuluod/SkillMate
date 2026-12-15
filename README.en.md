@@ -256,7 +256,7 @@ A project-managed Skill can be exported to `skillmate.toml` in the project root.
 
 ## Command line
 
-[smcli](apps/cli/) builds independently and ships with the Tauri desktop app. Both versions use the same `skillmate` data by default. The NSH preview uses its own `skillmate-nsh` data directory.
+[smcli](apps/cli/) builds independently under `apps/cli`, uses the same `skillmate` data directory as the desktop app by default, and is not distributed with the Tauri installer. The NSH preview uses its own `skillmate-nsh` data directory.
 
 Run `cargo install --locked --path apps/cli` from the repository root to install the command in Cargo’s binary directory. CLI development requires no Node.js, Tauri, or NSH installation. To preview the commands, run `cargo run --locked --manifest-path apps/cli/Cargo.toml -- --help`.
 

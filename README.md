@@ -261,7 +261,7 @@ SkillMate 可以通过 GitHub Releases 和 Tauri updater 检查、验证并安�
 
 ## 命令行
 
-[smcli](apps/cli/) 可以独立构建，也随 Tauri 桌面版打包。两种入口默认使用同一份 `skillmate` 数据。NSH 预览版使用独立的 `skillmate-nsh` 数据目录。
+[smcli](apps/cli/) 在 `apps/cli` 独立构建，默认使用与桌面版相同的 `skillmate` 数据目录，目前不随 Tauri 安装包分发。NSH 预览版使用独立的 `skillmate-nsh` 数据目录。
 
 在仓库根目录运行 `cargo install --locked --path apps/cli`，即可将命令安装到 Cargo 的二进制目录。仅开发 CLI 时无需 Node.js、Tauri 或 NSH。可先用 `cargo run --locked --manifest-path apps/cli/Cargo.toml -- --help` 查看命令。
 

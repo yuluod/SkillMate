@@ -8,7 +8,9 @@
 
 ### 变更
 
-- 独立版和 Tauri 随附的命令行程序统一更名为 `smcli`。旧命令 `skillmate-cli` 已移除，请同步更新脚本和已安装的 Agent Skill。
+- 命令行客户端拆为独立工程 `apps/cli`，命令更名为 `smcli`。旧命令 `skillmate-cli` 已移除，请同步更新脚本和已安装的 Agent Skill。
+- 桌面工程不再附带命令行入口，`smcli` 仅从 `apps/cli` 构建，目前不随安装包分发。
+- 替换锁文件中被 crates.io 撤回（yanked）的版本：serde 1.0.229 → 1.0.230、sha2 0.11.2 → 0.11.3（根与 NSH 两份锁文件），根锁文件另将 pin-project-lite 0.2.17 → 0.2.19。
 
 ## [0.2.0] - 2026-12-03
 
