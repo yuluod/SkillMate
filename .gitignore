@@ -4,9 +4,7 @@ node_modules/
 
 # Build output
 dist/
-apps/cli/target/
-apps/tauri/src-tauri/target/
-crates/*/target/
+/target/
 apps/tauri/src-tauri/gen/schemas/
 
 # Local-only private notes
@@ -25,9 +23,6 @@ Thumbs.db
 
 # Logs
 *.log
-
-# Rust
-/Cargo.lock
 
 .impeccable
 # 本机 Agent 配置与计划
