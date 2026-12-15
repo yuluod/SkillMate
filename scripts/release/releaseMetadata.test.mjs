@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { buildLatestMetadata, REQUIRED_UPDATER_PLATFORMS } from "../../../../scripts/release/generate-latest.mjs";
-import { buildReleaseBody, extractChangelogSection } from "../../../../scripts/release/generate-notes.mjs";
-import { validateReleaseVersions } from "../../../../scripts/release/validate-release.mjs";
+import { buildLatestMetadata, REQUIRED_UPDATER_PLATFORMS } from "./generate-latest.mjs";
+import { buildReleaseBody, extractChangelogSection } from "./generate-notes.mjs";
+import { validateReleaseVersions } from "./validate-release.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(resolve(repoRoot, relativePath), "utf8"));
@@ -154,13 +154,13 @@ test("Tauri bundle identifier 不应使用 .app 结尾", () => {
 test("Windows 桌面程序不应打开控制台且 NSIS 必须使用产品图标", () => {
   const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
   const desktopEntry = readText("apps/tauri/src-tauri/src/main.rs");
-  const cliEntry = readText("apps/tauri/src-tauri/src/bin/smcli.rs");
+  const cliEntry = readText("apps/cli/src/main.rs");
 
   assert.match(
     desktopEntry,
     /#!\[cfg_attr\(not\(debug_assertions\), windows_subsystem = "windows"\)\]/
   );
-  assert.equal(cliEntry, readText("apps/cli/src/main.rs"));
+  // 独立命令行程序要输出到控制台，不能沿用桌面入口的 windows_subsystem 设置。
   assert.doesNotMatch(cliEntry, /windows_subsystem\s*=\s*"windows"/);
   assert.equal(tauriConfig.bundle.windows.nsis.installerIcon, "icons/icon.ico");
   assert.equal(tauriConfig.bundle.windows.nsis.uninstallerIcon, "icons/icon.ico");
@@ -294,7 +294,7 @@ test("普通 CI 必须覆盖前端、格式、Clippy 和 Rust 测试", () => {
   assert.match(workflow, /pnpm frontend:test/);
   assert.match(workflow, /pnpm frontend:build/);
   const core = readText(".github/workflows/core-ci.yml");
-  assert.match(core, /\.\/actionlint/);
+  assert.match(readText(".github/workflows/repo-ci.yml"), /\.\/actionlint/);
   assert.match(workflow, /windows-2022/);
   assert.match(workflow, /macos-15/);
   assert.ok(platformTestStart >= 0, "普通 CI 必须包含跨平台测试 job");
@@ -319,7 +319,14 @@ test("客户端独立构建，共享核心改动同时触发三端验证", () =>
     }
     assert.ok(!ci.includes(`apps/${other}/**`));
   }
-  assert.ok(readText(".github/workflows/tauri-ci.yml").includes("apps/cli/**"));
+  // Core、CLI 与 Tauri 同属根 Cargo workspace，根清单和锁文件的变更要一起验证。
+  for (const client of ["core", "cli", "tauri"]) {
+    const ci = readText(`.github/workflows/${client}-ci.yml`);
+    for (const path of ["Cargo.toml", "Cargo.lock"]) {
+      assert.equal(ci.split(`"${path}"`).length - 1, 2);
+    }
+  }
+  assert.ok(!readText(".github/workflows/tauri-ci.yml").includes("apps/cli/**"));
   assert.ok(!readText(".github/workflows/nsh-ci.yml").includes("apps/cli/**"));
   const release = readText(".github/workflows/nsh-release.yml");
   assert.ok(release.includes("'nsh-v*'"));
@@ -331,7 +338,7 @@ test("客户端独立构建，共享核心改动同时触发三端验证", () =>
 });
 
 test("工作流 Action 必须固定完整提交 SHA", () => {
-  for (const path of [".github/workflows/tauri-ci.yml", ".github/workflows/tauri-release.yml", ".github/workflows/core-ci.yml", ".github/workflows/cli-ci.yml", ".github/workflows/nsh-ci.yml", ".github/workflows/nsh-release.yml"]) {
+  for (const path of [".github/workflows/repo-ci.yml", ".github/workflows/tauri-ci.yml", ".github/workflows/tauri-release.yml", ".github/workflows/core-ci.yml", ".github/workflows/cli-ci.yml", ".github/workflows/nsh-ci.yml", ".github/workflows/nsh-release.yml"]) {
     const workflow = readText(path);
     const uses = [...workflow.matchAll(/^\s*(?:- )?uses:\s*([^\s#]+)/gm)].map((match) => match[1]);
     assert.ok(uses.length > 0, `${path} 必须包含 Action`);

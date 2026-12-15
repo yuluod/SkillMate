@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "crates/skillmate-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain.toml"
       - "apps/cli/**"
       - ".github/workflows/cli-ci.yml"
@@ -13,6 +15,8 @@ on:
       - main
     paths:
       - "crates/skillmate-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain.toml"
       - "apps/cli/**"
       - ".github/workflows/cli-ci.yml"

@@ -70,15 +70,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            apps/tauri/src-tauri -> target
-            crates/skillmate-core -> target
-            apps/cli -> target
+            . -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
-
-      - name: 验证随包交付的命令行客户端
-        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
 
       - name: Run Rust tests
         run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked
@@ -100,15 +95,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            apps/tauri/src-tauri -> target
-            crates/skillmate-core -> target
-            apps/cli -> target
+            . -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
-
-      - name: 验证随包交付的命令行客户端
-        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
 
       - name: Run Rust tests
         run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked
@@ -142,15 +132,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            apps/tauri/src-tauri -> target
-            crates/skillmate-core -> target
-            apps/cli -> target
+            . -> target
 
       - name: Run Rust tests Core
         run: cargo test --manifest-path crates/skillmate-core/Cargo.toml --locked --no-fail-fast
-
-      - name: 验证随包交付的命令行客户端
-        run: cargo test --manifest-path apps/cli/Cargo.toml --locked
 
       - name: Run Rust tests
         run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml --locked

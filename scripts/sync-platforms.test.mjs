@@ -7,7 +7,7 @@ import {
   normalizePath,
   parseAgentsDoc,
   parseAssistantDefinitions,
-} from "../../../../scripts/sync-platforms.mjs";
+} from "./sync-platforms.mjs";
 
 test("平台路径统一去掉前缀、尾斜杠和家目录", () => {
   assert.equal(normalizePath("./.claude/skills/"), ".claude/skills");

@@ -4,9 +4,10 @@ on:
   pull_request:
     paths:
       - "crates/skillmate-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain.toml"
       - "apps/tauri/**"
-      - "apps/cli/**"
       - "package.json"
       - "pnpm-*.yaml"
       - ".nvmrc"
@@ -18,9 +19,10 @@ on:
       - main
     paths:
       - "crates/skillmate-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain.toml"
       - "apps/tauri/**"
-      - "apps/cli/**"
       - "package.json"
       - "pnpm-*.yaml"
       - ".nvmrc"
@@ -117,7 +119,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            apps/tauri/src-tauri -> target
+            . -> target
 
       - name: Check formatting
         run: cargo fmt --manifest-path apps/tauri/src-tauri/Cargo.toml -- --check
@@ -151,7 +153,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
-            apps/tauri/src-tauri -> target
+            . -> target
           key: ${{ matrix.name }}
 
       - name: Run tests
