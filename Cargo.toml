@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/skillmate-core",
+  "apps/cli",
+  "apps/tauri/src-tauri",
+]
+
+[profile.dev]
+debug = 1
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.test]
+debug = 1
+
+[profile.test.package."*"]
+debug = false
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

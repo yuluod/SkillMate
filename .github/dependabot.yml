@@ -11,7 +11,7 @@ updates:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: cargo
-    directories: ["/apps/tauri/src-tauri", "/crates/skillmate-core", "/apps/nsh", "/apps/cli"]
+    directories: ["/", "/apps/nsh"]
     schedule:
       interval: weekly
     groups:
