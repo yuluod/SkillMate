@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-默认使用 Tauri。开发 [NSH 客户端](apps/nsh/README.md) 另需 NSH CLI 0.9.0。Tauri、NSH 和 CLI 通过 Cargo 路径依赖复用 `crates/skillmate-core`。Core、CLI 和 Tauri 同属根目录的 Cargo workspace，共用根 `Cargo.toml`、`Cargo.lock` 和 `target/`。`apps/nsh` 保持独立 workspace 和锁文件：它依赖的 `toml 0.8` 与 Tauri 的 Linux 依赖链对 `toml_datetime` 的精确钉版冲突，无法共用锁文件。修改 NSH 或共享接口后运行 `pnpm check:nsh`、`pnpm test:nsh` 和 `pnpm build:nsh`。NSH CI 覆盖 Rust 桥接、类型检查、无头界面测试和资源构建。
+默认使用 Tauri。开发 [NSH 客户端](apps/nsh/README.md) 另需 NSH CLI 0.10.0。Tauri、NSH 和 CLI 通过 Cargo 路径依赖复用 `crates/skillmate-core`。Core、CLI 和 Tauri 同属根目录的 Cargo workspace，共用根 `Cargo.toml`、`Cargo.lock` 和 `target/`。`apps/nsh` 保持独立 workspace 和锁文件：它依赖的 `toml 0.8` 与 Tauri 的 Linux 依赖链对 `toml_datetime` 的精确钉版冲突，无法共用锁文件。修改 NSH 或共享接口后运行 `pnpm check:nsh`、`pnpm test:nsh` 和 `pnpm build:nsh`。NSH CI 覆盖 Rust 桥接、类型检查、无头界面测试和资源构建。
 
 - Node.js 26.x LTS（见 `.nvmrc`）
 - pnpm 12.18.0（见 `package.json#packageManager`）
@@ -49,7 +49,7 @@ Git 测试会创建多个本地仓库；资源紧张时可用 `-- --test-threads
 | 入口 | 开发 | 测试 | 打包 |
 | --- | --- | --- | --- |
 | `apps/tauri/` | `pnpm dev:tauri` | `pnpm test:tauri` | `pnpm build:tauri` |
-| `apps/nsh/` | `pnpm dev:nsh` | `pnpm test:nsh` | `pnpm package:nsh --target macos` |
+| `apps/nsh/` | `pnpm dev:nsh` | `pnpm test:nsh` | `pnpm package:nsh --target macos --sign -` |
 | `apps/cli/` | `pnpm dev:cli --help` | `pnpm test:cli` | `pnpm build:cli` |
 
 以上命令在根目录执行。也可在 `apps/tauri` 执行 `pnpm dev`，在 `apps/nsh` 执行 `nsh dev`。`pnpm test` 验证仓库元数据、Core、CLI 和 Tauri。共享 Core 变更会触发四套 CI；workflow 语法、发布元数据和脚本测试属于仓库级检查，由 Repo CI 在每次推送和 PR 上运行。

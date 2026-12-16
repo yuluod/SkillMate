@@ -326,7 +326,7 @@ Natural-language or complex inputs that cannot be classified by local rules may 
 
 ## Local development
 
-Tauri remains the default desktop client. The [NSH preview](apps/nsh/README.md) uses the same Rust core. Install NSH CLI 0.9.0 and run `pnpm dev:nsh`. The preview stores its data in `skillmate-nsh`. Both clients access the same assistant directories. Keep their library roots separate.
+Tauri remains the default desktop client. The [NSH preview](apps/nsh/README.md) uses the same Rust core. Install NSH CLI 0.10.0 and run `pnpm dev:nsh`. The preview stores its data in `skillmate-nsh`. Both clients access the same assistant directories. Keep their library roots separate.
 
 The clients in `apps/tauri/` and `apps/nsh/` share `crates/skillmate-core/`. Root commands `pnpm dev` and `pnpm build` default to Tauri. Use `pnpm test:tauri` and `pnpm test:nsh` to test each client independently. Tags `vX.Y.Z` publish Tauri releases. Tags `nsh-vX.Y.Z` publish NSH prereleases without changing the Tauri update channel.
 

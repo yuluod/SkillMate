@@ -62,7 +62,11 @@ jobs:
           git diff --exit-code -- Cargo.lock Cargo.toml
       - name: 构建平台安装包
         run: |
-          nsh package --target ${{ matrix.target }}
+          args=(--target "${{ matrix.target }}")
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            args+=(--sign -)
+          fi
+          nsh package "${args[@]}"
           mkdir -p packages
           cd .nsh/out
           case "$RUNNER_OS" in

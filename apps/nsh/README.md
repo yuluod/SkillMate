@@ -4,7 +4,7 @@
 
 ## 开发和构建
 
-安装仓库指定的 Rust 工具链和 [NSH CLI](https://nsh.dev) 0.9.0，确认 `nsh --version` 与 `Cargo.lock` 中的 `nsh-core` 一致。在仓库根目录运行下列命令。
+安装仓库指定的 Rust 工具链和 [NSH CLI 0.10.0](https://github.com/longbridge/nsh/releases/tag/v0.10.0)。在仓库根目录运行 `pnpm exec nsh --version`，确认版本与 `apps/nsh/Cargo.lock` 中的 `nsh-core` 一致。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -12,9 +12,10 @@
 | `pnpm check:nsh` | 检查 Rust 与 TSX 类型 |
 | `pnpm test:nsh` | 执行 Rust 测试和 NSH 无头界面测试 |
 | `pnpm build:nsh` | 构建应用资源 |
-| `pnpm package:nsh --target macos` | 指定打包平台（`macos`、`windows` 或 `linux`），产物在 `apps/nsh/.nsh/out/` |
+| `pnpm package:nsh --target macos --sign -` | 使用临时签名打包 macOS 应用，产物在 `apps/nsh/.nsh/out/` |
+| `pnpm package:nsh --target windows` 或 `pnpm package:nsh --target linux` | 在对应系统上打包 Windows 或 Linux 应用 |
 
-也可在本目录直接执行 `nsh check`、`nsh test`、`nsh build`、`nsh package --target macos`。首次运行需要联网取得工具和依赖。只验证 Rust 时运行 `cargo test --locked`，其中真实桥接测试使用 Unix 子进程的临时目录。`.nsh/` 与 `target/` 是本地生成物。
+也可在本目录直接执行 `nsh check`、`nsh test`、`nsh build`、`nsh package --target macos --sign -`。首次运行需要联网取得工具和依赖。只验证 Rust 时运行 `cargo test --locked`，其中真实桥接测试使用 Unix 子进程的临时目录。`.nsh/` 与 `target/` 是本地生成物。
 
 ## 数据与发布
 

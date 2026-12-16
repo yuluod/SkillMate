@@ -281,7 +281,7 @@ impl Library {
 
     /// 安装预览(添加/启用共用;JSON InstallPreview)。
     pub async fn previewInstallSkill(
-        package: String,
+        package_value: String,
         source: String,
         assistant_name: String,
         install_mode: Option<String>,
@@ -290,7 +290,7 @@ impl Library {
         preferred_skill_id: Option<String>,
     ) -> Result<String, String> {
         json_string(&sm::preview_install_skill(sm::InstallPreviewOptions {
-            package,
+            package: package_value,
             source,
             assistant_name,
             install_mode,
@@ -303,7 +303,7 @@ impl Library {
     /// 执行安装/启用(plan_token 两段式;JSON InstallResult)。
     #[allow(clippy::too_many_arguments, reason = "保持 NSH 已生成的位置参数接口")]
     pub async fn installSkill(
-        package: String,
+        package_value: String,
         source: String,
         assistant_name: String,
         install_mode: Option<String>,
@@ -313,7 +313,7 @@ impl Library {
         plan_token: Option<String>,
     ) -> Result<String, String> {
         json_string(&sm::install_skill(sm::InstallSkillRequest {
-            package,
+            package: package_value,
             source,
             assistant_name,
             install_mode,
