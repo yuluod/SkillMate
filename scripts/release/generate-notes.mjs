@@ -1,3 +1,4 @@
+import { releaseAssets } from "./assets.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,7 +31,23 @@ export function extractChangelogSection(changelog, version) {
 
 export function buildReleaseBody(changelog, tagName) {
   const notes = extractChangelogSection(changelog, tagName);
-  return `## 更新内容\n\n${notes}\n\n## 安装包\n\n请从下方 Assets 下载对应系统安装包。\n\n- macOS Apple Silicon: \`_aarch64.dmg\`\n- Windows: \`_setup.exe\`\n- Linux: \`.deb\` 或 \`.rpm\`\n\n当前 macOS 发布包面向 Apple Silicon；Intel Mac 暂不作为 v0.x 发布目标。\n`;
+  const { tauri, nsh } = releaseAssets(tagName.replace(/^v/, ""));
+  return `## 更新内容
+
+${notes}
+
+## 安装包
+
+首次安装或从旧版升级，推荐选择 **Tauri 正式版**。体验新版原生界面请选择 **NSH 预览版**。在下方 Assets 按文件名下载对应版本。
+
+| 系统 | Tauri 正式版 | NSH 预览版 |
+| --- | --- | --- |
+| macOS Apple Silicon | \`${tauri.dmg}\` | \`${nsh.mac}\` |
+| Windows x64 | \`${tauri.windowsNsis}\` | \`${nsh.windows}\` |
+| Linux x64 | \`${tauri.linuxDeb}\` 或 \`${tauri.linuxRpm}\` | \`${nsh.linux}\` |
+
+Intel Mac 暂不作为 v0.x 发布目标。两个客户端分别保存数据，请勿共用统一库目录。自动更新仅适用于 Tauri。
+`;
 }
 
 function runCli() {

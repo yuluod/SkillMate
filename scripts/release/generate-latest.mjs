@@ -1,3 +1,4 @@
+import { releaseAssets } from "./assets.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -41,10 +42,14 @@ export function buildLatestMetadata({ release, repository, tagName, signatures, 
     };
   }
 
-  const macApp = entry(`SkillMate_${version}_aarch64.app.tar.gz`);
-  const windowsNsis = entry(`SkillMate_${version}_x64-setup.exe`);
-  const linuxDeb = entry(`SkillMate_${version}_amd64.deb`);
-  const linuxRpm = entry(`SkillMate-${version}-1.x86_64.rpm`);
+  const { tauri, nsh } = releaseAssets(version);
+  for (const name of [tauri.dmg, ...Object.values(nsh)]) {
+    requiredAsset(assets, name);
+  }
+  const macApp = entry(tauri.macApp);
+  const windowsNsis = entry(tauri.windowsNsis);
+  const linuxDeb = entry(tauri.linuxDeb);
+  const linuxRpm = entry(tauri.linuxRpm);
   const platforms = {
     "darwin-aarch64": macApp,
     "darwin-aarch64-app": macApp,
@@ -72,12 +77,8 @@ function runCli() {
   const outputPath = resolve(process.env.OUTPUT_JSON || "latest.json");
   const release = JSON.parse(readFileSync(releasePath, "utf8"));
   const version = String(process.env.TAG_NAME || "").replace(/^v/, "");
-  const assetNames = [
-    `SkillMate_${version}_aarch64.app.tar.gz`,
-    `SkillMate_${version}_x64-setup.exe`,
-    `SkillMate_${version}_amd64.deb`,
-    `SkillMate-${version}-1.x86_64.rpm`,
-  ];
+  const { macApp, windowsNsis, linuxDeb, linuxRpm } = releaseAssets(version).tauri;
+  const assetNames = [macApp, windowsNsis, linuxDeb, linuxRpm];
   const signatures = Object.fromEntries(assetNames.map((assetName) => [
     assetName,
     readFileSync(resolve(signatureDirectory, `${assetName}.sig`), "utf8"),

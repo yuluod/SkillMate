@@ -41,20 +41,27 @@ test("发布元数据版本必须保持一致", () => {
   const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
   const cargoVersion = readCargoPackageVersion();
 
-  // 以 package.json 为基准做三处一致性校验,不硬编码具体版本,
-  // 避免每次发版 bump 后都要同步修改本测试。
+  assert.equal(readJson("apps/nsh/nsh.json").version, packageJson.version);
   assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
   assert.equal(tauriConfig.version, packageJson.version);
   assert.equal(cargoVersion, packageJson.version);
 });
 
-test("发布版本校验必须拒绝 tag 与三处版本不一致", () => {
+test("发布版本校验必须拒绝 tag 与双端版本不一致", () => {
+  assert.throws(() => validateReleaseVersions({
+    tagName: "v0.0.4",
+    packageVersion: "0.0.4",
+    tauriVersion: "0.0.4",
+    rustVersion: "0.0.4",
+    nshVersion: "0.0.3",
+  }), /nshVersion/);
   assert.equal(
     validateReleaseVersions({
       tagName: "v0.0.4",
       packageVersion: "0.0.4",
       tauriVersion: "0.0.4",
       rustVersion: "0.0.4",
+      nshVersion: "0.0.4",
     }),
     "0.0.4"
   );
@@ -64,6 +71,7 @@ test("发布版本校验必须拒绝 tag 与三处版本不一致", () => {
       packageVersion: "0.0.4",
       tauriVersion: "0.0.5",
       rustVersion: "0.0.5",
+      nshVersion: "0.0.5",
     }),
     /packageVersion/
   );
@@ -101,6 +109,8 @@ test("Release 应当从 CHANGELOG 提取对应版本的更新日志", () => {
   assert.match(body, /^## 更新内容/);
   assert.match(body, /自动检查更新/);
   assert.match(body, /## 安装包/);
+  assert.match(body, /SkillMate-Tauri_0.0.8_x64-setup.exe/);
+  assert.match(body, /SkillMate-NSH-0.0.8-windows-x64-setup.exe/);
   assert.doesNotMatch(body, /待发布内容|旧版本内容/);
   assert.throws(() => extractChangelogSection(changelog, "v0.0.9"), /CHANGELOG\.md 缺少/);
 
@@ -112,15 +122,22 @@ test("Release 应当从 CHANGELOG 提取对应版本的更新日志", () => {
 test("latest.json 生成器必须输出完整平台并拒绝缺失签名", () => {
   const version = "0.0.4";
   const assetNames = [
-    `SkillMate_${version}_aarch64.app.tar.gz`,
-    `SkillMate_${version}_x64-setup.exe`,
-    `SkillMate_${version}_amd64.deb`,
-    `SkillMate-${version}-1.x86_64.rpm`,
+    `SkillMate-Tauri_${version}_aarch64.app.tar.gz`,
+    `SkillMate-Tauri_${version}_x64-setup.exe`,
+    `SkillMate-Tauri_${version}_amd64.deb`,
+    `SkillMate-Tauri-${version}-1.x86_64.rpm`,
   ];
   const assets = assetNames.flatMap((name, index) => [
     { id: index * 2 + 1, name },
     { id: index * 2 + 2, name: `${name}.sig` },
   ]);
+  const installers = [
+    `SkillMate-Tauri_${version}_aarch64.dmg`,
+    `SkillMate-NSH-${version}-macos-arm64.zip`,
+    `SkillMate-NSH-${version}-windows-x64-setup.exe`,
+    `SkillMate-NSH-${version}-linux-x64.tar.gz`,
+  ];
+  assets.push(...installers.map((name) => ({ name })));
   const signatures = Object.fromEntries(assetNames.map((name) => [name, `signature-${name}`]));
   const metadata = buildLatestMetadata({
     release: { draft: true, body: "更新日志", assets },
@@ -130,6 +147,18 @@ test("latest.json 生成器必须输出完整平台并拒绝缺失签名", () =>
     now: new Date("2026-07-12T00:00:00.000Z"),
   });
 
+  for (const missing of installers) {
+    assert.throws(() => buildLatestMetadata({
+      release: { draft: true, assets: assets.filter(({ name }) => name !== missing) },
+      repository: "yuluod/SkillMate",
+      tagName: `v${version}`,
+      signatures,
+    }), /缺少 release asset/);
+  }
+  for (const { url, signature } of Object.values(metadata.platforms)) {
+    assert.ok(url.includes("/SkillMate-Tauri"));
+    assert.equal(signature, signatures[url.split("/").at(-1)]);
+  }
   assert.equal(metadata.version, version);
   assert.equal(metadata.notes, "更新日志");
   assert.deepEqual(Object.keys(metadata.platforms).sort(), [...REQUIRED_UPDATER_PLATFORMS].sort());
@@ -142,6 +171,18 @@ test("latest.json 生成器必须输出完整平台并拒绝缺失签名", () =>
     }),
     /签名为空/
   );
+});
+
+test("安装界面标注客户端并保留原有安装标识", () => {
+  const root = "apps/tauri/src-tauri";
+  const { bundle, productName } = readJson(`${root}/tauri.conf.json`);
+  assert.equal(productName, "SkillMate");
+  assert.match(readText(`${root}/Info.plist`), /SkillMate Tauri/);
+  assert.match(readText(`${root}/${bundle.windows.nsis.installerHooks}`), /Caption "SkillMate Tauri"/);
+  for (const pkg of [bundle.linux.deb, bundle.linux.rpm]) {
+    assert.ok(readText(`${root}/${pkg.desktopTemplate}`).includes("Name={{name}} Tauri"));
+  }
+  assert.equal(readJson("apps/nsh/nsh.json").name, "SkillMate NSH");
 });
 
 test("Tauri bundle identifier 不应使用 .app 结尾", () => {
@@ -267,10 +308,6 @@ test("Release workflow 必须发布 updater metadata", () => {
   );
   assert.match(workflow, /actions\/attest-build-provenance@[0-9a-f]{40}/);
   assert.match(generator, /encodeURIComponent\(assetName\)/);
-  assert.match(generator, /SkillMate_\$\{version\}_aarch64\.app\.tar\.gz/);
-  assert.match(generator, /SkillMate_\$\{version\}_x64-setup\.exe/);
-  assert.match(generator, /SkillMate_\$\{version\}_amd64\.deb/);
-  assert.match(generator, /SkillMate-\$\{version\}-1\.x86_64\.rpm/);
   assert.match(generator, /updater 签名为空/);
   for (const platform of [
     "darwin-aarch64",
@@ -329,10 +366,15 @@ test("客户端独立构建，共享核心改动同时触发三端验证", () =>
   assert.ok(!readText(".github/workflows/tauri-ci.yml").includes("apps/cli/**"));
   assert.ok(!readText(".github/workflows/nsh-ci.yml").includes("apps/cli/**"));
   const release = readText(".github/workflows/nsh-release.yml");
-  assert.ok(release.includes("'nsh-v*'"));
-  assert.ok(release.includes("--prerelease --latest=false"));
-  assert.ok(release.includes("apps/nsh/nsh.json"));
+  assert.match(release, /workflow_call:/);
+  assert.doesNotMatch(release, /gh release create|contents: write|nsh-v/);
+  assert.equal(release.split("SkillMate-NSH-").length - 1, 3);
   const tauri = readText(".github/workflows/tauri-release.yml");
+  assert.ok(tauri.includes("uses: ./.github/workflows/nsh-release.yml"));
+  assert.match(tauri, /publish-release:[^]*?needs:[^]*?- build-nsh/);
+  assert.ok(tauri.includes('name="SkillMate-Tauri${name#SkillMate}"'));
+  const merge = tauri.indexOf('gh release upload "$TAG_NAME" packages/SkillMate-NSH-');
+  assert.ok(merge > 0 && merge < tauri.indexOf("Generate updater metadata"));
   assert.equal(tauri.split("projectPath: apps/tauri").length - 1, 3);
   assert.ok(tauri.includes('"v*"'));
 });

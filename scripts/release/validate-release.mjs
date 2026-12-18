@@ -15,13 +15,13 @@ function cargoVersion(content) {
   return version;
 }
 
-export function validateReleaseVersions({ tagName, packageVersion, tauriVersion, rustVersion }) {
+export function validateReleaseVersions({ tagName, packageVersion, tauriVersion, rustVersion, nshVersion }) {
   const match = String(tagName || "").match(/^v(\d+\.\d+\.\d+)$/);
   if (!match) {
     throw new Error("发布 tag 必须使用 v<semver> 格式");
   }
   const tagVersion = match[1];
-  const versions = { packageVersion, tauriVersion, rustVersion };
+  const versions = { packageVersion, tauriVersion, rustVersion, nshVersion };
   for (const [source, version] of Object.entries(versions)) {
     if (version !== tagVersion) {
       throw new Error(`${source}=${version} 与 tag=${tagVersion} 不一致`);
@@ -34,11 +34,13 @@ function runCli() {
   const packageJson = readJson("apps/tauri/package.json");
   const tauriConfig = readJson("apps/tauri/src-tauri/tauri.conf.json");
   const rustVersion = cargoVersion(readFileSync("apps/tauri/src-tauri/Cargo.toml", "utf8"));
+  const nshVersion = readJson("apps/nsh/nsh.json").version;
   const version = validateReleaseVersions({
     tagName: process.env.TAG_NAME,
     packageVersion: packageJson.version,
     tauriVersion: tauriConfig.version,
     rustVersion,
+    nshVersion,
   });
   process.stdout.write(`${version}\n`);
 }
