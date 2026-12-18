@@ -1,31 +1,21 @@
-name: NSH Release
+name: NSH 桌面安装包
 
 on:
-  push:
-    tags: ['nsh-v*']
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: nsh-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  validate:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-      - name: 核对标签版本与主分支历史
-        run: |
-          [[ "$GITHUB_REF_NAME" =~ ^nsh-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$GITHUB_REF_NAME" = "nsh-v$(jq -er .version apps/nsh/nsh.json)"
-          git merge-base --is-ancestor HEAD origin/main
-
   package:
-    needs: validate
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -37,13 +27,14 @@ jobs:
             target: windows
           - os: ubuntu-24.04
             target: linux
-    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: apps/nsh
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
       - uses: ./.github/actions/setup-nsh
       - name: 检查 Windows 安装程序编译器
         if: runner.os == 'Windows'
@@ -61,6 +52,8 @@ jobs:
           nsh test
           git diff --exit-code -- Cargo.lock Cargo.toml
       - name: 构建平台安装包
+        env:
+          TAG_NAME: ${{ inputs.tag }}
         run: |
           args=(--target "${{ matrix.target }}")
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -70,9 +63,9 @@ jobs:
           mkdir -p packages
           cd .nsh/out
           case "$RUNNER_OS" in
-            macOS) ditto -c -k --keepParent ./*.app "../../packages/SkillMate-$GITHUB_REF_NAME-macos-arm64.zip" ;;
-            Windows) cp ./*-setup.exe "../../packages/SkillMate-$GITHUB_REF_NAME-windows-x64.exe" ;;
-            Linux) cp ./*.tar.gz "../../packages/SkillMate-$GITHUB_REF_NAME-linux-x64.tar.gz" ;;
+            macOS) ditto -c -k --keepParent ./*.app "../../packages/SkillMate-NSH-${TAG_NAME#v}-macos-arm64.zip" ;;
+            Windows) cp ./*-setup.exe "../../packages/SkillMate-NSH-${TAG_NAME#v}-windows-x64-setup.exe" ;;
+            Linux) cp ./*.tar.gz "../../packages/SkillMate-NSH-${TAG_NAME#v}-linux-x64.tar.gz" ;;
           esac
           test -s ../../packages/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -80,25 +73,3 @@ jobs:
           name: nsh-${{ matrix.target }}
           path: apps/nsh/packages/*
           if-no-files-found: error
-
-  publish:
-    needs: package
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: nsh-*
-          merge-multiple: true
-          path: packages
-      - name: 发布 NSH 预览版并保留 Tauri 的 latest 通道
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd packages
-          test "$(find . -type f | wc -l)" -eq 3
-          sha256sum SkillMate-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --prerelease --latest=false --title "SkillMate NSH ${GITHUB_REF_NAME#nsh-v}" \
-            --notes "NSH 桌面预览版，使用独立数据目录。" SkillMate-* SHA256SUMS

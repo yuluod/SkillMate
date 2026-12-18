@@ -1,4 +1,4 @@
-name: Tauri Release
+name: SkillMate Release
 
 on:
   push:
@@ -49,6 +49,8 @@ jobs:
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
+
+      - run: pnpm test:repo
 
       - name: Run frontend tests
         run: pnpm frontend:test
@@ -236,8 +238,15 @@ jobs:
           )"
           echo "release_id=${release_id}" >> "${GITHUB_OUTPUT}"
 
+  build-nsh:
+    needs: prepare-release
+    uses: ./.github/workflows/nsh-release.yml
+    with:
+      revision: ${{ needs.prepare-release.outputs.release_sha }}
+      tag: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
   build-macos:
-    name: Build macOS
+    name: Build Tauri macOS
     runs-on: macos-latest
     needs: prepare-release
     permissions:
@@ -247,7 +256,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -283,12 +292,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/tauri
+          includeUpdaterJson: false
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--target aarch64-apple-darwin --bundles app,dmg"
 
   build-windows:
-    name: Build Windows
+    name: Build Tauri Windows
     runs-on: windows-latest
     needs: prepare-release
     permissions:
@@ -298,7 +308,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -340,12 +350,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/tauri
+          includeUpdaterJson: false
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--bundles nsis"
 
   build-linux:
-    name: Build Linux
+    name: Build Tauri Linux
     runs-on: ubuntu-22.04
     needs: prepare-release
     permissions:
@@ -355,7 +366,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
 
       - name: Install Linux dependencies
         run: |
@@ -401,6 +412,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/tauri
+          includeUpdaterJson: false
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           args: "--bundles deb,rpm"
@@ -413,6 +425,7 @@ jobs:
       - build-macos
       - build-windows
       - build-linux
+      - build-nsh
     permissions:
       contents: write
       id-token: write
@@ -422,12 +435,37 @@ jobs:
       - name: Checkout release tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: nsh-*
+          merge-multiple: true
+          path: packages
+
+      - name: 标注 Tauri 附件并合并 NSH 安装包
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare-release.outputs.release_id }}
+          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > draft.json
+          jq -e '.draft and (.tag_name == env.TAG_NAME)' draft.json
+          jq -r '.assets[] | [.id, .name] | @tsv' draft.json > assets.tsv
+          while IFS=$'\t' read -r id name; do
+            case "$name" in
+              SkillMate_*|SkillMate-[0-9]*) ;;
+              *) echo "::error::未知 Tauri 附件 $name"; exit 1 ;;
+            esac
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" \
+              -f name="SkillMate-Tauri${name#SkillMate}"
+          done < assets.tsv
+          gh release upload "$TAG_NAME" packages/SkillMate-NSH-* --repo "$GITHUB_REPOSITORY"
 
       - name: Generate updater metadata
         env:
