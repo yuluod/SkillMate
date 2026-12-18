@@ -2,7 +2,7 @@
   "name": "SkillMate NSH",
   "id": "io.github.yuluod.skillmate.nsh.preview",
   "version": "0.3.0",
-  "build": 5,
+  "build": 6,
   "rust": ".",
   "theme": "theme-ledger.json",
   "icon": { "windows": "app-icon.png" },

@@ -17,6 +17,8 @@
 
 # SkillMate
 
+[Download installers](https://github.com/yuluod/SkillMate/releases/latest) · Starting with 0.3.0, choose **SkillMate-Tauri** for the stable desktop app and upgrades, or **SkillMate-NSH** for the native preview. Keep their library roots separate.
+
 SkillMate is a cross-platform **AI Skills manager** for inventorying, adding, adopting, enabling, and maintaining directory-based Skills used by different AI coding tools.
 
 It does not try to replace each agent's own plugin system. Instead, it solves a more fundamental problem: where a Skill came from, who manages it, which platforms and projects use it, and how to avoid content drift caused by duplicated copies.
@@ -328,7 +330,7 @@ Natural-language or complex inputs that cannot be classified by local rules may 
 
 Tauri remains the default desktop client. The [NSH preview](apps/nsh/README.md) uses the same Rust core. Install NSH CLI 0.10.0 and run `pnpm dev:nsh`. The preview stores its data in `skillmate-nsh`. Both clients access the same assistant directories. Keep their library roots separate.
 
-The clients in `apps/tauri/` and `apps/nsh/` share `crates/skillmate-core/`. Root commands `pnpm dev` and `pnpm build` default to Tauri. Use `pnpm test:tauri` and `pnpm test:nsh` to test each client independently. Tags `vX.Y.Z` publish Tauri releases. Tags `nsh-vX.Y.Z` publish NSH prereleases without changing the Tauri update channel.
+The clients in `apps/tauri/` and `apps/nsh/` share `crates/skillmate-core/`. Root commands `pnpm dev` and `pnpm build` default to Tauri. Use `pnpm test:tauri` and `pnpm test:nsh` to test each client independently. One `vX.Y.Z` tag publishes both clients in the same release. Automatic updates apply only to Tauri.
 
 You need Node.js 26.x LTS, pnpm 12.18.0, Rust, and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
 See the [development environment guide](CONTRIBUTING.md#开发环境) for Node.js, Corepack, and pnpm setup.

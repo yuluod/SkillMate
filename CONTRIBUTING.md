@@ -54,8 +54,8 @@ Git 测试会创建多个本地仓库；资源紧张时可用 `-- --test-threads
 
 以上命令在根目录执行。也可在 `apps/tauri` 执行 `pnpm dev`，在 `apps/nsh` 执行 `nsh dev`。`pnpm test` 验证仓库元数据、Core、CLI 和 Tauri。共享 Core 变更会触发四套 CI；workflow 语法、发布元数据和脚本测试属于仓库级检查，由 Repo CI 在每次推送和 PR 上运行。
 
-- Tauri 使用 `vX.Y.Z` 标签，版本见 `apps/tauri/package.json`、`apps/tauri/src-tauri/tauri.conf.json` 和同目录的 `Cargo.toml`，依赖锁定在根目录 `Cargo.lock`。正式发布沿用签名及 `latest.json` 更新机制。
-- NSH 使用 `nsh-vX.Y.Z` 标签，应用版本取自 `apps/nsh/nsh.json`。只有主分支历史中的提交可发布。三个平台均打包成功后创建 GitHub 预发布，保留 Tauri 的最新正式版。
+- 两个桌面端共用 `vX.Y.Z` 标签。同步 `apps/tauri/package.json`、`apps/tauri/src-tauri/tauri.conf.json`、同目录的 `Cargo.toml`、根目录 `Cargo.lock` 和 `apps/nsh/nsh.json` 中的应用版本，递增 NSH 的 `build`，并在 `CHANGELOG.md` 添加对应章节。
+- 发布前运行 `pnpm test`、`pnpm check:nsh`、`pnpm test:nsh`、`pnpm build:nsh` 和 `TAG_NAME=vX.Y.Z node scripts/release/validate-release.mjs`。推送主分支历史中的版本标签后，[统一发布流程](.github/workflows/tauri-release.yml) 汇总同一提交的两端三平台安装包。全部附件、签名和校验文件就绪后公开同一个 Release。NSH 标注为预览版，`latest.json` 仅供 Tauri 使用。
 - NSH 框架升级时同步更新 `apps/nsh/Cargo.toml`、锁文件及 `.github/actions/setup-nsh/action.yml` 的 CLI 版本和三个官方归档的 SHA-256。
 
 ## Rust 工程边界

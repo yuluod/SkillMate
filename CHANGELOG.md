@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### 新增
+
+- 同一版本提供 Tauri 正式版和 NSH 预览版。下载文件名和安装界面均标明客户端，原有桌面用户请选择 Tauri 升级。
+- NSH 预览版使用 NSH 0.10.0，拥有独立应用标识和数据目录。两个客户端会访问同一批助手目录，请分别配置统一库。
+
 ### 变更
 
 - 命令行客户端拆为独立工程 `apps/cli`，命令更名为 `smcli`。旧命令 `skillmate-cli` 已移除，请同步更新脚本和已安装的 Agent Skill。
@@ -282,7 +289,9 @@
 - 修复 CI 格式检查和 Windows 平台故障注入测试。
 - 发布版本一致性测试不再硬编码版本号。
 
-[Unreleased]: https://github.com/yuluod/SkillMate/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/yuluod/SkillMate/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/yuluod/SkillMate/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/yuluod/SkillMate/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/yuluod/SkillMate/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/yuluod/SkillMate/compare/v0.1.0...v0.1.1
 [0.0.16]: https://github.com/yuluod/SkillMate/compare/v0.0.15...v0.0.16

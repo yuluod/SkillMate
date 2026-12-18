@@ -17,6 +17,8 @@
 
 # SkillMate
 
+[下载安装包](https://github.com/yuluod/SkillMate/releases/latest) · 从 0.3.0 起，首次安装或升级原桌面版请选择 **SkillMate-Tauri** 正式版。体验原生界面请选择 **SkillMate-NSH** 预览版。两者分别保存数据，请勿共用统一库目录。
+
 SkillMate 是一个跨平台的 **AI Skills 管理器**，用于统一盘点、添加、接管、启用和维护散落在不同 AI 编程工具中的目录型 Skills。
 
 它不试图替代每个 Agent 自己的插件系统，而是解决更基础的问题：同一个 Skill 从哪里来、由谁管理、在哪些平台和项目中生效，以及如何避免多份复制带来的内容漂移。
@@ -333,7 +335,7 @@ SkillMate 当前专注于目录型 Agent Skills，暂不提供：
 
 默认桌面端仍使用 Tauri。仓库也提供共享 Rust Core 的 [NSH 预览客户端](apps/nsh/README.md)。安装 NSH CLI 0.10.0 后运行 `pnpm dev:nsh`。预览版使用独立的 `skillmate-nsh` 数据目录，两个客户端仍会访问同一批助手目录。请勿将两者的统一库指向同一路径。
 
-两个客户端分别位于 `apps/tauri/` 和 `apps/nsh/`，共享 `crates/skillmate-core/`。根目录的 `pnpm dev` 和 `pnpm build` 默认调用 Tauri。也可以明确运行 `pnpm dev:tauri` 或 `pnpm dev:nsh`。独立测试与发布方式见[贡献指南](CONTRIBUTING.md#客户端开发与发布)。
+两个客户端分别位于 `apps/tauri/` 和 `apps/nsh/`，共享 `crates/skillmate-core/`。根目录的 `pnpm dev` 和 `pnpm build` 默认调用 Tauri。也可以明确运行 `pnpm dev:tauri` 或 `pnpm dev:nsh`。独立测试与统一发布方式见[贡献指南](CONTRIBUTING.md#客户端开发与发布)。
 
 需要 Node.js 26.x LTS、pnpm 12.18.0、Rust，以及当前系统对应的 [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)。
 Node.js、Corepack 与 pnpm 的配置步骤见[开发环境](CONTRIBUTING.md#开发环境)。

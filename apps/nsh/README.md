@@ -23,4 +23,4 @@
 
 两端能看到同一批助手目录，共用 `skillmate/operations.lock`，各自记录管理状态和撤销内容。请为两个客户端选择不同的统一库，并用创建连接的客户端管理该连接。预览版不连接原仓库的自动更新源，也不参与主仓 Tauri 发版。
 
-`nsh.json` 的 `version` 是应用版本，与 NSH CLI 和 `nsh-core` 的框架版本独立。推送匹配应用版本的 `nsh-vX.Y.Z` 标签会触发 [NSH 独立发布](../../.github/workflows/nsh-release.yml)，生成 macOS ARM64、Windows x64 和 Linux x64 安装包及 SHA-256 校验文件，发布为 GitHub 预览版。
+`nsh.json` 的 `version` 与 Tauri 应用版本一致，独立于 NSH 框架版本。推送 `vX.Y.Z` 标签时，[统一发布流程](../../.github/workflows/tauri-release.yml) 调用 [NSH 打包流程](../../.github/workflows/nsh-release.yml)。在同一个 Release 中选择 `SkillMate-NSH-` 开头的预览版安装包。自动更新仅供 Tauri 使用。

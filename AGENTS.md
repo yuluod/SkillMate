@@ -30,5 +30,5 @@
 
 - 文档修改检查内容、链接和差异格式；内置 Skill 修改还需验证 frontmatter 与 CLI 用法。
 - 前端行为修改运行相关测试与前端构建；Rust 行为修改运行相关测试、格式检查和 Clippy。具体命令见贡献指南。
-- NSH 发布使用 `nsh-vX.Y.Z`，版本以 `apps/nsh/nsh.json` 为准。
+- 两个桌面端共用 `vX.Y.Z` 标签。同步 `apps/nsh/nsh.json` 的应用版本并递增 build。安装包文件名保留 Tauri 或 NSH 标识，自动更新仅指向 Tauri。
 - Tauri 发布修改同步 `apps/tauri/package.json`、`apps/tauri/src-tauri/Cargo.toml`、根目录 `Cargo.lock`、`apps/tauri/src-tauri/tauri.conf.json` 与 CHANGELOG，并运行发布元数据测试（`pnpm test:repo`）。
