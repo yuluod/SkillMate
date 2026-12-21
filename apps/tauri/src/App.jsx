@@ -38,9 +38,10 @@ import { useImportExportFlow } from "./lib/useImportExportFlow.js";
 import { useInstallFlow } from "./lib/useInstallFlow.js";
 import { useInstallPolicyFlow } from "./lib/useInstallPolicyFlow.js";
 import { useLibrarySettingsFlow } from "./lib/useLibrarySettingsFlow.js";
+import { useTagFlow } from "./lib/useTagFlow.js";
 import { useScenarioFlow } from "./lib/useScenarioFlow.js";
-import { useSearchFlow } from "./lib/useSearchFlow.js";
 import { useTrashFlow } from "./lib/useTrashFlow.js";
+import { useSearchFlow } from "./lib/useSearchFlow.js";
 import { useUpdateFlow } from "./lib/useUpdateFlow.js";
 import { useSkillUpdateSchedule } from "./lib/useSkillUpdateSchedule.js";
 import { useProjectWorkspace } from "./lib/useProjectWorkspace.js";
@@ -180,14 +181,10 @@ function App() {
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [preview, setPreview] = useState({ title: "", content: "", validation: null, diagnostics: [] });
-  const [tagEditor, setTagEditor] = useState({ open: false, skills: [], selected: [], mode: "replace" });
-  const [tagManagerOpen, setTagManagerOpen] = useState(false);
   const [selectedSkillPaths, setSelectedSkillPaths] = useState([]);
   const [toastState, setToastState] = useState({ show: false, msg: "", type: "", action: "", actionLabel: "", skipLabel: "" });
   const [theme, setTheme] = useState(getSavedThemeMode);
   const [skin, setSkin] = useState(getSavedSkin);
-  const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState("#58a6ff");
   const [settingsTab, setSettingsTab] = useState(getInitialSettingsTab);
   const [loadError, setLoadError] = useState(null);
   const [driftGroup, setDriftGroup] = useState(null);
@@ -212,7 +209,6 @@ function App() {
   const searchRequestedRef = useRef(false);
   const contentRef = useRef(null);
   const toastTimerRef = useRef(null);
-  const addTagPendingRef = useRef(false);
   const mountedRef = useRef(false);
   const loadRequestRef = useRef(0);
   // loadData 与 gitBackupFlow 互相依赖（见两处定义），hydrate 经此引用取最新值。
@@ -395,11 +391,6 @@ function App() {
     }
   }, [showToast, t]);
 
-  const selectedTags = useMemo(
-    () => tags.filter(tag => tag.selected).map(tag => tag.id),
-    [tags]
-  );
-
   const allSkills = useMemo(() => {
     const deployed = buildUniqueSkillInventory(data.assistants, t);
     const inLibrary = data.librarySkills.map((skill) => ({
@@ -429,6 +420,11 @@ function App() {
     () => buildDashboardStats(data.assistants, data.librarySkills, t, ignoredSet),
     [data.assistants, data.librarySkills, t, ignoredSet]
   );
+
+  const tagFlow = useTagFlow({
+    tags, setTags, confirmAction, showToast, loadData, setSelectedSkillPaths,
+  });
+  const { selectedTags } = tagFlow;
 
   const scenarioFlow = useScenarioFlow({
     scenarios: data.scenarios,
@@ -589,10 +585,6 @@ function App() {
     profiles: profileFlow,
   } = useImportExportFlow({ showToast, loadData });
 
-  function toggleTag(id) {
-    setTags(prev => prev.map(t => t.id === id ? { ...t, selected: !t.selected } : t));
-  }
-
   const toggleSkillSelection = useCallback((path) => {
     setSelectedSkillPaths((current) => current.includes(path)
       ? current.filter((item) => item !== path)
@@ -606,96 +598,6 @@ function App() {
         ? current.filter((path) => !visiblePaths.includes(path))
         : [...new Set([...current, ...visiblePaths])];
     });
-  }
-
-
-  async function addTag() {
-    if (addTagPendingRef.current) return;
-    if (!newTagName.trim()) { showToast(t("tags.enterName"), "error"); return; }
-    addTagPendingRef.current = true;
-    try {
-      const tag = await skillmateApi.tags.add(newTagName.trim(), newTagColor);
-      setTags(prev => [...prev, { ...tag, selected: false }]);
-      setNewTagName("");
-      setNewTagColor("#58a6ff");
-      showToast(t("tags.added"), "success");
-    } catch (e) { showToast(t("tags.addFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error"); }
-    finally { addTagPendingRef.current = false; }
-  }
-
-  async function updateTag(tagId, name, color) {
-    const nextName = String(name || "").trim();
-    if (!nextName) { showToast(t("tags.enterName"), "error"); return; }
-    try {
-      const updated = await skillmateApi.tags.update(tagId, nextName, String(color));
-      setTags((current) => current.map((tag) => tag.id === tagId ? { ...tag, ...updated } : tag));
-      showToast(t("tags.tagUpdated"), "success");
-    } catch (e) {
-      showToast(t("tags.tagUpdateFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error");
-    }
-  }
-
-  function requestDeleteTag(tag) {
-    confirmAction(
-      t("tags.deleteTitle"),
-      t("tags.deleteConfirm", { name: tag.name }),
-      async () => {
-        try {
-          await skillmateApi.tags.delete(tag.id);
-          setTagEditor((current) => ({
-            ...current,
-            selected: current.selected.filter((id) => id !== tag.id),
-          }));
-          await loadData({ resetUpdates: false });
-          showToast(t("tags.deleted"), "success");
-        } catch (e) {
-          showToast(t("tags.deleteFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error");
-        }
-      },
-      { confirmLabel: t("tags.delete") },
-    );
-  }
-
-  const openTagEditor = useCallback((skillOrSkills) => {
-    const batch = Array.isArray(skillOrSkills);
-    const editorSkills = batch ? skillOrSkills : [skillOrSkills];
-    setTagEditor({
-      open: true,
-      skills: editorSkills,
-      selected: batch ? [] : [...(editorSkills[0]?.tags || [])],
-      mode: batch ? "add" : "replace",
-    });
-  }, []);
-
-  function toggleSkillTag(tagId) {
-    setTagEditor((current) => ({
-      ...current,
-      selected: current.selected.includes(tagId)
-        ? current.selected.filter((id) => id !== tagId)
-        : [...current.selected, tagId],
-    }));
-  }
-
-  async function saveSkillTags() {
-    if (tagEditor.skills.length === 0) return;
-    const results = await Promise.allSettled(tagEditor.skills.map((skill) => {
-      const nextTags = tagEditor.mode === "add"
-        ? [...new Set([...(skill.tags || []), ...tagEditor.selected])]
-        : tagEditor.selected;
-      return skillmateApi.tags.updateSkill(skill.path, nextTags);
-    }));
-    const failedCount = results.filter((result) => result.status === "rejected").length;
-    const successCount = results.length - failedCount;
-    if (failedCount === results.length) {
-      showToast(t("tags.updateFailedSafe"), "error");
-      return;
-    }
-    showToast(failedCount > 0
-      ? t("tags.batchPartial", { success: successCount, failed: failedCount })
-      : t(tagEditor.mode === "add" ? "tags.addedMany" : "tags.updated"), failedCount > 0 ? "warn" : "success");
-    setTagEditor({ open: false, skills: [], selected: [], mode: "replace" });
-    setSelectedSkillPaths([]);
-    await loadData();
   }
 
   const statAI = data.assistants.filter(a => a.exists).length;
@@ -911,16 +813,16 @@ function App() {
               onClearScenario={() => scenarioFlow.setActiveId("")}
               onUpdate={setUpdatePreviewPath}
               getSyncInfo={getSyncInfo}
-              selectedTagIds={tags.filter(tag => tag.selected).map(tag => tag.id)}
-              onToggleTag={toggleTag}
-              onClearTags={() => setTags(current => current.map(tag => ({ ...tag, selected: false })))}
-              onManageTags={() => setTagManagerOpen(true)}
+              selectedTagIds={selectedTags}
+              onToggleTag={tagFlow.toggleTag}
+              onClearTags={tagFlow.clearTags}
+              onManageTags={tagFlow.openManager}
               onClearFilters={() => {
                 clearSearch();
-                setTags(current => current.map(tag => ({ ...tag, selected: false })));
+                tagFlow.clearTags();
                 scenarioFlow.setActiveId("");
               }}
-              onEditTags={openTagEditor}
+              onEditTags={tagFlow.openTagEditor}
               onOpenDirectory={openDir}
               onPreview={openPreview}
               onEnable={enableLibrarySkill}
@@ -1048,29 +950,8 @@ function App() {
         />
       )}
 
-      {tagEditor.open && (
-        <TagEditorModal
-          tagEditor={tagEditor}
-          tags={tags}
-          toggleSkillTag={toggleSkillTag}
-          saveSkillTags={saveSkillTags}
-          onClose={() => setTagEditor({ open: false, skills: [], selected: [], mode: "replace" })}
-        />
-      )}
-
-      {tagManagerOpen && (
-        <TagManagerModal
-          tags={tags}
-          name={newTagName}
-          color={newTagColor}
-          setName={setNewTagName}
-          setColor={setNewTagColor}
-          onAdd={addTag}
-          onUpdate={updateTag}
-          onDelete={requestDeleteTag}
-          onClose={() => setTagManagerOpen(false)}
-        />
-      )}
+      {tagFlow.editor && <TagEditorModal {...tagFlow.editor} />}
+      {tagFlow.manager && <TagManagerModal {...tagFlow.manager} />}
 
       <div className={`toast ${toastState.show ? "show" : ""} ${toastState.type}`} role="status" aria-live="polite" aria-atomic="true">
         {toastState.show && (

@@ -14,6 +14,7 @@ import { useInstallPolicyFlow } from "../lib/useInstallPolicyFlow.js";
 import { useLibrarySettingsFlow } from "../lib/useLibrarySettingsFlow.js";
 import { useGitBackupFlow } from "../lib/useGitBackupFlow.js";
 import { useScenarioFlow } from "../lib/useScenarioFlow.js";
+import { useTagFlow } from "../lib/useTagFlow.js";
 import { useSearchFlow } from "../lib/useSearchFlow.js";
 import { useAppUpdateFlow } from "../lib/useAppUpdateFlow.js";
 import { skillmateApi } from "../lib/skillmateApi.js";
@@ -1631,6 +1632,44 @@ describe("场景与 Git 备份流程", () => {
 
     await userEvent.click(screen.getByRole("checkbox", { name: /gh-address-comments/ }));
     expect(togglePath).toHaveBeenCalledWith("/Users/demo/.codex/skills/gh-address-comments");
+  });
+
+  it("更新标签名称后保留筛选状态，清除筛选无需扫描", async () => {
+    const loadData = vi.fn();
+    const { result } = renderHook(() => {
+      const [tags, setTags] = React.useState([{ id: "a", name: "A" }]);
+      return useTagFlow({ tags, setTags, loadData, showToast: vi.fn() });
+    });
+    act(() => {
+      result.current.toggleTag("a");
+      result.current.openManager();
+    });
+    invoke.mockResolvedValueOnce({ id: "a", name: "B", color: "#123456" });
+    await act(async () => { await result.current.manager.onUpdate("a", " B ", "#123456"); });
+    expect(result.current.manager.tags[0].name).toBe("B");
+    expect(result.current.selectedTags).toEqual(["a"]);
+    act(result.current.clearTags);
+    expect(result.current.selectedTags).toEqual([]);
+    expect(loadData).not.toHaveBeenCalled();
+  });
+
+  it("批量追加标签时保留原标签，部分失败只刷新一次并保留更新状态", async () => {
+    const loadData = vi.fn();
+    const showToast = vi.fn();
+    const { result } = renderHook(() => useTagFlow({
+      tags: [], loadData, showToast, setSelectedSkillPaths: vi.fn(),
+    }));
+    act(() => result.current.openTagEditor([{ path: "/a", tags: ["old"] }, { path: "/b" }]));
+    act(() => result.current.editor.toggleSkillTag("new"));
+    invoke.mockResolvedValueOnce("ok").mockRejectedValueOnce(new Error("failed"));
+    await act(result.current.editor.saveSkillTags);
+    expect(invoke.mock.calls).toEqual([
+      ["update_skill_tags", { skillPath: "/a", tags: ["old", "new"] }],
+      ["update_skill_tags", { skillPath: "/b", tags: ["new"] }],
+    ]);
+    expect(showToast).toHaveBeenCalledWith(expect.any(String), "warn");
+    expect(loadData.mock.calls).toEqual([[{ resetUpdates: false }]]);
+    expect(result.current.editor).toBeNull();
   });
 
   it("场景 Hook 通过稳定路径创建场景并刷新数据", async () => {
