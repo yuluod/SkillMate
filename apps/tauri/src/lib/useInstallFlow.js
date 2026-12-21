@@ -485,6 +485,8 @@ export function useInstallFlow({ installOpen, assistants, setInstallOpen, showTo
         results.push({ packageValue: plan.packageValue, assistantName: plan.assistantName, result });
       }
       const failed = results.filter(({ result }) => !result.success);
+      setInstallStructurePreview(null);
+      setInstallPreviewToken(null);
       if (failed.length === 0) {
         const structureSummary = buildInstallStructureSummary(results[0]?.result, t);
         const successKey = workflow === "add" ? "install.toast.added" : "install.toast.enabled";
@@ -493,19 +495,15 @@ export function useInstallFlow({ installOpen, assistants, setInstallOpen, showTo
         setInstallOpen(false);
         setSourceInput((current) => ({ ...current, package: "", manual: false }));
         setInstallDetection(null);
-        setInstallStructurePreview(null);
-        setInstallPreviewToken(null);
         setInstallDetailsOpen(false);
         setInstallAdvancedOpen(false);
         setInstallMode("copy");
         setProjectPath("");
         setPreferredSkillId("");
         setSelectedSkillPaths([]);
-        await loadData();
-      } else {
-        setInstallStructurePreview(null);
-        setInstallPreviewToken(null);
-        await loadData();
+      }
+      await loadData();
+      if (failed.length > 0) {
         showToast(t(workflow === "enable" ? "install.toast.enablePartial" : "install.toast.failed", {
           success: results.length - failed.length,
           failed: failed.length,

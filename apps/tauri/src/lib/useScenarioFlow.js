@@ -8,7 +8,7 @@ import { skillmateApi } from "./skillmateApi.js";
 import { useI18n } from "./i18n.jsx";
 import { toUserErrorMessage } from "./errorMessage.mjs";
 
-export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showToast, loadData, setView }) {
+export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showToast, setScenarios, setView }) {
   const { t, language } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -63,32 +63,32 @@ export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showTo
       skills: selectableSkills,
     });
     try {
-      await skillmateApi.scenarios.create({
+      const created = await skillmateApi.scenarios.create({
         name: name || t("scenario.defaultName", { date: new Date().toLocaleDateString(language === "en" ? "en-US" : "zh-CN") }),
         description: description || t("scenario.defaultDescription"),
         skillIds,
       });
       showToast(t("scenario.toast.created"), "success");
       clearEditor();
-      await loadData();
+      setScenarios(current => [...current, created]);
       setView("scenarios");
     } catch (e) {
       showToast(t("scenario.toast.createFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error");
     } finally {
       setCreating(false);
     }
-  }, [clearEditor, creating, description, language, loadData, manualInput, name, selectableSkills, selectedPaths, setView, showToast, t]);
+  }, [clearEditor, creating, description, language, setScenarios, manualInput, name, selectableSkills, selectedPaths, setView, showToast, t]);
 
   const remove = useCallback(async (id) => {
     try {
       await skillmateApi.scenarios.delete(id);
       if (activeId === id) setActiveId("");
       showToast(t("scenario.toast.deleted"), "success");
-      await loadData();
+      setScenarios(current => current.filter(item => item.id !== id));
     } catch (e) {
       showToast(t("scenario.toast.deleteFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error");
     }
-  }, [activeId, loadData, showToast, t]);
+  }, [activeId, setScenarios, showToast, t]);
 
   const copyPaths = useCallback(async (paths) => {
     const text = formatScenarioCopyText(paths);

@@ -1672,20 +1672,17 @@ describe("场景与 Git 备份流程", () => {
     expect(result.current.editor).toBeNull();
   });
 
-  it("场景 Hook 通过稳定路径创建场景并刷新数据", async () => {
-    invoke.mockResolvedValue(undefined);
+  it("场景 Hook 通过稳定路径创建和删除场景，无需重新扫描", async () => {
+    const created = { id: "writing", name: "写作", skill_ids: ["/tmp/writer"] };
+    invoke.mockResolvedValueOnce(created);
     const showToast = vi.fn();
-    const loadData = vi.fn().mockResolvedValue(undefined);
     const setView = vi.fn();
     const skills = [{ path: "/tmp/writer", name: "writer" }];
-    const { result } = renderHook(() => useScenarioFlow({
-      scenarios: [],
-      allSkills: skills,
-      selectableSkills: skills,
-      showToast,
-      loadData,
-      setView,
-    }));
+    const { result } = renderHook(() => {
+      const [scenarios, setScenarios] = React.useState([]);
+      const flow = useScenarioFlow({ scenarios, setScenarios, allSkills: skills, selectableSkills: skills, showToast, setView });
+      return { ...flow, scenarios };
+    });
 
     act(() => {
       result.current.editor.setName("写作");
@@ -1700,7 +1697,10 @@ describe("场景与 Git 备份流程", () => {
       description: "自动生成场景",
       skillIds: ["/tmp/writer"],
     });
-    expect(loadData).toHaveBeenCalledOnce();
+    expect(result.current.scenarios).toEqual([created]);
+    await act(async () => { await result.current.remove(created.id); });
+    expect(result.current.scenarios).toEqual([]);
+    expect(invoke).toHaveBeenLastCalledWith("delete_scenario", { scenarioId: created.id });
     expect(setView).toHaveBeenLastCalledWith("scenarios");
   });
 

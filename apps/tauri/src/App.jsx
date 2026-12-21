@@ -52,7 +52,7 @@ import { createResettableTimer } from "./lib/toastTimer.mjs";
 import { toUserErrorMessage } from "./lib/errorMessage.mjs";
 import { skillmateApi } from "./lib/skillmateApi.js";
 
-const EMPTY_DATA = { assistants: [], librarySkills: [], tags: [], scenarios: [], ignoredPaths: [], git: { enabled: false, remote_url: "" } };
+const EMPTY_DATA = { assistants: [], librarySkills: [], ignoredPaths: [], git: { enabled: false, remote_url: "" } };
 const THEME_STORAGE_KEY = "skillmate-theme-mode";
 const THEME_MODES = ["system", "light", "dark"];
 const SKIN_STORAGE_KEY = "skillmate-skin";
@@ -171,6 +171,7 @@ function App() {
     setSkillFilterRequest((current) => ({ filter, nonce: current.nonce + 1 }));
     setView("skills");
   }
+  const [scenarios, setScenarios] = useState([]);
   const [tags, setTags] = useState([]);
   const [confirmState, setConfirmState] = useState({ open: false, title: "", message: "", confirmLabel: "", tone: "danger", onConfirm: null });
   const [sort, setSort] = useState("name");
@@ -351,11 +352,10 @@ function App() {
       setData((current) => ({
         assistants,
         librarySkills,
-        tags: failedSections.has("tags") ? current.tags : tags,
-        scenarios: failedSections.has("scenarios") ? current.scenarios : scenarios,
         ignoredPaths: failedSections.has("ignored") ? current.ignoredPaths : ignoredPaths,
         git: failedSections.has("git") ? current.git : git,
       }));
+      if (!failedSections.has("scenarios")) setScenarios(scenarios);
       if (!failedSections.has("tags")) {
         setTags((current) => tags.map((tag) => ({
           ...tag,
@@ -427,11 +427,10 @@ function App() {
   const { selectedTags } = tagFlow;
 
   const scenarioFlow = useScenarioFlow({
-    scenarios: data.scenarios,
+    scenarios, setScenarios,
     allSkills: scenarioSkills,
     selectableSkills: scenarioSkills,
     showToast,
-    loadData,
     setView,
   });
   const activeScenario = scenarioFlow.active;
@@ -468,27 +467,20 @@ function App() {
   const bodyHitPaths = bodySearch.query === search.trim().toLowerCase() ? bodySearch.paths : null;
   const bodySnippets = bodyHitPaths ? bodySearch.snippets : null;
 
-  const skills = useMemo(() => {
-    let list = [...skillInventory];
+  const filteredSkills = useMemo(() => {
+    let list = skillInventory;
     if (search) list = list.filter(s => skillMatchesQuery(s, search, bodyHitPaths));
     if (selectedTags.length > 0) list = list.filter(s => selectedTags.some(t => s.tags.includes(t)));
     if (activeScenario) {
       list = filterSkillsByScenario({ skills: list, activeScenarioPaths: activeScenario.skill_ids });
     }
-    list.sort((a, b) => sort === "date" ? Number(b.modified||0) - Number(a.modified||0) : a.name.localeCompare(b.name, "zh-CN"));
-    return list;
-  }, [activeScenario, skillInventory, search, selectedTags, sort, bodyHitPaths]);
-
-  const updatable = useMemo(() => {
-    let list = [...skillInventory];
-    if (search) list = list.filter(s => skillMatchesQuery(s, search, bodyHitPaths));
-    if (selectedTags.length > 0) list = list.filter(s => selectedTags.some(t => s.tags.includes(t)));
-    if (activeScenario) {
-      list = filterSkillsByScenario({ skills: list, activeScenarioPaths: activeScenario.skill_ids });
-    }
-    list.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
     return list;
   }, [activeScenario, skillInventory, search, selectedTags, bodyHitPaths]);
+
+  const updatable = useMemo(() => [...filteredSkills].sort((a, b) => a.name.localeCompare(b.name, "zh-CN")), [filteredSkills]);
+  const skills = useMemo(() => sort === "date"
+    ? [...filteredSkills].sort((a, b) => Number(b.modified || 0) - Number(a.modified || 0))
+    : updatable, [sort, filteredSkills, updatable]);
 
   const {
     updateState,
@@ -706,7 +698,12 @@ function App() {
       showToast(toUserErrorMessage(error, t("error.safeRetry")), "error");
       return;
     }
-    await loadData({ resetUpdates: false });
+    try {
+      const ignoredPaths = await skillmateApi.ignore.list();
+      setData(current => ({ ...current, ignoredPaths }));
+    } catch {
+      await loadData({ resetUpdates: false });
+    }
   }
 
   // 重复副本组内的接管入口：复用详情栏同一条 AdoptionModal 流程，
@@ -856,7 +853,7 @@ function App() {
 
           {view === "scenarios" && (
             <ScenarioView
-              scenarios={data.scenarios}
+              scenarios={scenarios}
               skills={scenarioSkills}
               flow={scenarioFlow}
               onEnable={enableLibrarySkill}

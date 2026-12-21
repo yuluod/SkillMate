@@ -195,6 +195,7 @@ describe("技能库与父页面协作", () => {
 
     await screen.findByText("manual", { selector: ".skill-title" });
     expect(screen.queryByRole("button", { name: /^已忽略/ })).toBeNull();
+    expect(invoke.mock.calls.filter(([command]) => command === "dashboard_inventory")).toHaveLength(1);
   });
 
   it("未启用筛选只显示没有启用位置的库内 Skill", async () => {
