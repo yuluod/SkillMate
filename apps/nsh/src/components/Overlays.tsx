@@ -706,7 +706,7 @@ function renderUndoNode(undo: { receipt: Record<string, any>; timer: unknown }) 
         }}
       >
         <Text style={{ color: token("foreground"), fontSize: 12 }}>
-          {t("trash.undoHint")}
+          {t("trash.done", { name: undo.receipt.name || undo.receipt.originalPath })}
         </Text>
         <Text
           role="button"

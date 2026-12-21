@@ -316,9 +316,9 @@
   },
   "trash": {
     "undoHint": "Moved to trash",
-    "body": "Moved to the undoable trash. You can undo for 8 seconds.",
+    "body": "You can undo this for 120 seconds after moving it to the trash.",
     "title": "Move to undoable trash",
-    "message": "Remove “%{name}”? %{shared}You can undo this for 60 seconds.",
+    "message": "Remove “%{name}”? %{shared}You can undo this for 120 seconds.",
     "shared": "This directory is shared by %{assistants}. Removing it affects all of those platforms. ",
     "action": "Remove Skill",
     "done": "Moved %{name} to trash",

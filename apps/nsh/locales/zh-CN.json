@@ -316,9 +316,9 @@
   },
   "trash": {
     "undoHint": "已移入撤销暂存",
-    "body": "移入撤销暂存,8 秒内可撤销",
+    "body": "移入暂存区后，你可以在 120 秒内撤销。",
     "title": "移入可撤销暂存区",
-    "message": "确定要移除「%{name}」吗？%{shared}你可以在 60 秒内撤销。",
+    "message": "确定要移除「%{name}」吗？%{shared}你可以在 120 秒内撤销。",
     "shared": "该目录同时被 %{assistants} 使用，移除后这些平台都会失去该 Skill。",
     "action": "移除 Skill",
     "done": "已将 %{name} 移入暂存区",

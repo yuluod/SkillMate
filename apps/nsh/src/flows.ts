@@ -47,19 +47,25 @@ export async function settleConfirm(): Promise<void> {
 // ---- 撤销条 ----
 export const undoBar = signal<{ receipt: TrashReceipt; timer: ReturnType<typeof setTimeout> } | null>(null);
 
+async function refreshUndoBar(): Promise<void> {
+  try {
+    const [first] = await api.listTrashedSkills();
+    if (first && !undoBar()) showUndoBar(first);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+void refreshUndoBar();
+
 export function showUndoBar(receipt: TrashReceipt): void {
   const previous = undoBar();
-  if (previous) {
-    clearTimeout(previous.timer);
-    void api.purgeTrashedSkill(previous.receipt.token).catch(() => undefined);
-  }
+  if (previous) clearTimeout(previous.timer);
   const timer = setTimeout(() => {
-    const current = undoBar();
-    if (current?.receipt.token === receipt.token) {
-      void api.purgeTrashedSkill(receipt.token).catch(() => undefined);
-      undoBar.set(null);
-    }
-  }, 8000);
+    undoBar.set(null);
+    // 列表由 Core 清理过期项，切换撤销条时保留其他未到期记录。
+    void refreshUndoBar();
+  }, Math.max(0, receipt.expiresAt + 1 - Date.now()));
   undoBar.set({ receipt, timer });
 }
 
@@ -70,11 +76,13 @@ export async function undoTrash(): Promise<void> {
   undoBar.set(null);
   try {
     await api.restoreTrashedSkill(current.receipt.token);
-    showToast(t("trash.restored", { name: current.receipt.name || current.receipt.originalPath }));
-    await refresh();
   } catch (error) {
+    if (!undoBar()) showUndoBar(current.receipt);
     showToast(error instanceof Error ? error.message : String(error), "error");
+    return;
   }
+  showToast(t("trash.restored", { name: current.receipt.name || current.receipt.originalPath }));
+  await Promise.all([refresh(), refreshUndoBar()]);
 }
 
 // ---- 安装/启用流程(添加与启用共用;plan_token 两段式) ----

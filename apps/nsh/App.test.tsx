@@ -98,8 +98,8 @@ function moduleMock() {
     "Library.installSkill": libraryMock.installSkill,
     "Library.addTag": libraryMock.addTag,
     "Library.openFolder": libraryMock.openFolder,
-    "Library.trashSkill": () => JSON.stringify({ token: "tr-1", originalPath: "/tmp/x" }),
-    "Library.purgeTrashedSkill": () => true,
+    "Library.trashSkill": () => JSON.stringify({ token: "tr-1", originalPath: "/tmp/x", expiresAt: Date.now() + 120000 }),
+    "Library.listTrashedSkills": () => "[]",
     "Library.restoreTrashedSkill": () => "已恢复",
     "Library.unlinkSymlinkSkill": () => "已停用",
     "Library.checkUpdate": () => JSON.stringify({ syncState: "current", message: "已是最新", hasUpdate: false, canCheck: true, canSync: true, originKind: "git" }),
@@ -109,6 +109,24 @@ function moduleMock() {
 }
 
 const DESKTOP = { width: 1000, height: 700, platform: "windows" } as const;
+
+test("启动时显示未过期的暂存记录并允许撤销", async () => {
+  let restored = false;
+  const app = await open("./App.tsx", {
+    ...DESKTOP,
+    modules: { "skillmate/native": {
+      ...moduleMock(),
+      "Library.listTrashedSkills": () => JSON.stringify(restored ? [] : [
+        { name: "draft", originalPath: "/tmp/draft", token: "tr-1", expiresAt: Date.now() + 120000 },
+      ]),
+      "Library.restoreTrashedSkill": () => { restored = true; return "已恢复"; },
+    } },
+  });
+  await app.waitUntil(() => app.shows("text:撤销"));
+  await app.press("text:撤销");
+  await app.waitUntil(() => !app.shows("text:撤销"));
+  expect(restored).toBe(true);
+});
 
 test("boots the shell and loads the dashboard", async () => {
   const app = await open("./App.tsx", {

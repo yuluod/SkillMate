@@ -46,7 +46,7 @@ export interface TrashReceipt {
   token: string;
   originalPath: string;
   name?: string;
-  expiresAt?: number;
+  expiresAt: number;
 }
 
 export interface UpdatePreview {
@@ -121,7 +121,7 @@ export const api = {
   deleteSkill: (path: string) => Library.deleteSkill(path),
   trashSkill: (path: string) => parse<TrashReceipt>(Library.trashSkill(path)),
   restoreTrashedSkill: (token: string) => Library.restoreTrashedSkill(token),
-  purgeTrashedSkill: (token: string) => Library.purgeTrashedSkill(token),
+  listTrashedSkills: () => parse<TrashReceipt[]>(Library.listTrashedSkills()),
   checkUpdate: (path: string, force?: boolean) => parse<SyncInfo>(Library.checkUpdate(path, force ?? null)),
   previewSkillUpdate: (path: string) => parse<UpdatePreview>(Library.previewSkillUpdate(path)),
   updateFromUpstream: (path: string, planToken?: string) => Library.updateFromUpstream(path, planToken ?? null),
