@@ -6,9 +6,15 @@ use crate::installation::{
     build_install_request_preview, install_preview_error, install_skill_exclusive,
     rollback_install_attempt, InstallPreviewRequest,
 };
-use crate::library_manifest::{LibraryExport, LibrarySkillRecord};
+use crate::library_manifest::{
+    build_library_export, merge_imported_library, preview_imported_library, LibraryExport,
+    LibrarySkillRecord,
+};
 use crate::managed_installation::record_managed_path;
-use crate::scenario_manifest::ScenarioManifest;
+use crate::organization_commands::get_scenarios_from_db;
+use crate::scenario_manifest::{
+    merge_scenario_manifest, preview_scenario_manifest, ScenarioManifest,
+};
 use crate::skill_library::{
     copy_origin_to_deployment, deploy_library_skill, register_deployment, register_library_skill,
     reuse_library_preview,

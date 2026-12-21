@@ -1,12 +1,64 @@
 use crate::app_core::{atomic_write, expand_path};
 use crate::database::{database_path_key, PathColumn};
-use crate::operation_plan::operation_plan_token;
+use crate::operation_coordinator::run_exclusive_operation;
+use crate::operation_plan::{operation_plan_token, verify_operation_plan};
+use crate::organization_commands::{get_all_tags_from_db, get_scenarios_from_db};
+use crate::runtime::{lock_app_db, AppState};
+use crate::skill_inventory::scan_all_assistants;
+use crate::skill_library::scan_unassigned_library_skills;
 use crate::{AIAssistant, Scenario, Skill, Tag};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
+
+pub fn export_library(path: String) -> Result<String, String> {
+    run_exclusive_operation(|db| {
+        let export = build_library_export(
+            get_all_tags_from_db(db)?,
+            get_scenarios_from_db(db)?,
+            scan_all_assistants(db)?,
+            scan_unassigned_library_skills(db)?,
+        );
+        write_library_export(path, &export)
+    })
+}
+
+pub fn preview_import_library(
+    state: &AppState,
+    path: String,
+    mode: Option<String>,
+) -> Result<ImportPreview, String> {
+    let export = read_library_export(path)?;
+    let db = lock_app_db(state)?;
+    let replace_existing = matches!(mode.as_deref(), Some("replace"));
+    preview_imported_library(&db, &export, replace_existing)
+}
+
+pub fn import_library(
+    path: String,
+    mode: Option<String>,
+    plan_token: Option<String>,
+) -> Result<String, String> {
+    let export = read_library_export(path)?;
+    let replace_existing = matches!(mode.as_deref(), Some("replace"));
+    run_exclusive_operation(move |db| {
+        let current_preview = preview_imported_library(db, &export, replace_existing)?;
+        verify_operation_plan(&current_preview.plan_token, plan_token.as_deref())?;
+        let (tag_count, scenario_count) = merge_imported_library(db, export, replace_existing)?;
+        Ok(format!(
+            "{}导入 {} 个标签，{} 个场景",
+            if replace_existing {
+                "已替换并"
+            } else {
+                "已"
+            },
+            tag_count,
+            scenario_count
+        ))
+    })
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LibraryExport {

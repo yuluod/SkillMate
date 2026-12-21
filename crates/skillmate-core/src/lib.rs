@@ -47,11 +47,14 @@ pub use database::{select_data_profile, DataProfile};
 pub use git_backup::GitBackup;
 pub use install_policy::{InstallPolicyConfig, InstallPolicyDecision, InstallPolicyFinding};
 pub use library_config::LibrarySettings;
-pub use library_manifest::ImportPreview;
+pub use library_manifest::{export_library, import_library, preview_import_library, ImportPreview};
 pub use market::{MarketSearchResponse, MarketSkill};
 pub use project_inspection::{ProjectAssistantInspection, ProjectInspection, ProjectSkillEntry};
 pub use runtime::{ensure_database, AppState};
-pub use scenario_manifest::ScenarioManifestPreview;
+pub use scenario_manifest::{
+    export_scenario_manifest, import_scenario_manifest, preview_import_scenario_manifest,
+    ScenarioManifestPreview,
+};
 pub use skill_doctor::{DoctorFinding, DoctorReport, DoctorSummary};
 pub use skill_drift::{DriftSyncAction, DriftSyncConflict, DriftSyncPreview};
 pub use skill_install::{InstallPreview, InstallResult, PreviewAction, PreviewConflict};
@@ -90,10 +93,6 @@ pub use installation::{
     install_skill, preview_install_skill, try_install_skill, InstallPreviewOptions,
     InstallSkillRequest,
 };
-use library_manifest::{
-    build_library_export, merge_imported_library, preview_imported_library, read_library_export,
-    write_library_export,
-};
 use managed_installation::{
     cleanup_skill_metadata, find_managed_installation, is_explicitly_managed,
     list_managed_installations, verify_managed_content_unchanged,
@@ -101,18 +100,12 @@ use managed_installation::{
 use operation_coordinator::{
     check_skill_update, check_skill_updates, is_known_skill_path, run_exclusive_operation,
 };
-use operation_plan::verify_operation_plan;
 pub use organization_commands::{
     add_tag, create_scenario, delete_scenario, delete_tag, get_all_tags, get_scenarios,
     list_ignored_skills, set_skill_ignore, update_skill_tags, update_tag, Scenario, Tag,
 };
-use organization_commands::{get_all_tags_from_db, get_scenarios_from_db};
 use project_inspection::inspect_project_skills;
 use rusqlite::Connection;
-use scenario_manifest::{
-    build_scenario_manifest, merge_scenario_manifest, preview_scenario_manifest,
-    read_scenario_manifest, write_scenario_manifest,
-};
 use serde::Serialize;
 use skill_install::seal_install_preview;
 use skill_install_source::detect_install_source_rules;
@@ -132,104 +125,6 @@ use skill_structure::{read_skill_preview, search_skill_body, SkillStructureInfo}
 use skillmate_manifest::{read_skillmate_manifest, write_skillmate_manifest};
 use std::fs;
 use std::path::{Path, PathBuf};
-
-pub fn export_library(path: String) -> Result<String, String> {
-    run_exclusive_operation(|db| {
-        let export = build_library_export(
-            get_all_tags_from_db(db)?,
-            get_scenarios_from_db(db)?,
-            scan_all_assistants(db)?,
-            scan_unassigned_library_skills(db)?,
-        );
-        write_library_export(path, &export)
-    })
-}
-
-pub fn preview_import_library(
-    state: &AppState,
-    path: String,
-    mode: Option<String>,
-) -> Result<ImportPreview, String> {
-    let export = read_library_export(path)?;
-    let db = lock_app_db(state)?;
-    let replace_existing = matches!(mode.as_deref(), Some("replace"));
-    preview_imported_library(&db, &export, replace_existing)
-}
-
-pub fn import_library(
-    path: String,
-    mode: Option<String>,
-    plan_token: Option<String>,
-) -> Result<String, String> {
-    let export = read_library_export(path)?;
-    let replace_existing = matches!(mode.as_deref(), Some("replace"));
-    run_exclusive_operation(move |db| {
-        let current_preview = preview_imported_library(db, &export, replace_existing)?;
-        verify_operation_plan(&current_preview.plan_token, plan_token.as_deref())?;
-        let (tag_count, scenario_count) = merge_imported_library(db, export, replace_existing)?;
-        Ok(format!(
-            "{}导入 {} 个标签，{} 个场景",
-            if replace_existing {
-                "已替换并"
-            } else {
-                "已"
-            },
-            tag_count,
-            scenario_count
-        ))
-    })
-}
-
-pub fn export_scenario_manifest(path: String) -> Result<String, String> {
-    run_exclusive_operation(move |db| {
-        let manifest = build_scenario_manifest(get_scenarios_from_db(db)?);
-        write_scenario_manifest(path, &manifest)
-    })
-}
-
-pub fn preview_import_scenario_manifest(
-    state: &AppState,
-    path: String,
-    mode: Option<String>,
-) -> Result<ScenarioManifestPreview, String> {
-    let manifest = read_scenario_manifest(path)?;
-    let db = lock_app_db(state)?;
-    let replace_existing = matches!(mode.as_deref(), Some("replace"));
-    preview_scenario_manifest(
-        &db,
-        &manifest,
-        replace_existing,
-        &collect_known_skill_paths(&db)?,
-    )
-}
-
-pub fn import_scenario_manifest(
-    path: String,
-    mode: Option<String>,
-    plan_token: Option<String>,
-) -> Result<String, String> {
-    let manifest = read_scenario_manifest(path)?;
-    let replace_existing = matches!(mode.as_deref(), Some("replace"));
-    run_exclusive_operation(move |db| {
-        let current_preview = preview_scenario_manifest(
-            db,
-            &manifest,
-            replace_existing,
-            &collect_known_skill_paths(db)?,
-        )?;
-        verify_operation_plan(&current_preview.plan_token, plan_token.as_deref())?;
-        let scenario_count = merge_scenario_manifest(db, manifest, replace_existing)?;
-        Ok(format!(
-            "{}导入 {} 个场景",
-            if replace_existing {
-                "已替换并"
-            } else {
-                "已"
-            },
-            scenario_count
-        ))
-    })
-}
 
 pub fn export_skillmate_manifest(path: String) -> Result<String, String> {
     run_exclusive_operation(|db| {

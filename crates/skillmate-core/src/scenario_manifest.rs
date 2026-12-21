@@ -1,10 +1,65 @@
 use crate::app_core::{atomic_write, expand_path};
 use crate::library_manifest::count_rows;
-use crate::operation_plan::operation_plan_token;
+use crate::operation_coordinator::run_exclusive_operation;
+use crate::operation_plan::{operation_plan_token, verify_operation_plan};
+use crate::organization_commands::get_scenarios_from_db;
+use crate::runtime::{lock_app_db, AppState};
+use crate::skill_inventory::collect_known_skill_paths;
 use crate::Scenario;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::fs;
+
+pub fn export_scenario_manifest(path: String) -> Result<String, String> {
+    run_exclusive_operation(move |db| {
+        let manifest = build_scenario_manifest(get_scenarios_from_db(db)?);
+        write_scenario_manifest(path, &manifest)
+    })
+}
+
+pub fn preview_import_scenario_manifest(
+    state: &AppState,
+    path: String,
+    mode: Option<String>,
+) -> Result<ScenarioManifestPreview, String> {
+    let manifest = read_scenario_manifest(path)?;
+    let db = lock_app_db(state)?;
+    let replace_existing = matches!(mode.as_deref(), Some("replace"));
+    preview_scenario_manifest(
+        &db,
+        &manifest,
+        replace_existing,
+        &collect_known_skill_paths(&db)?,
+    )
+}
+
+pub fn import_scenario_manifest(
+    path: String,
+    mode: Option<String>,
+    plan_token: Option<String>,
+) -> Result<String, String> {
+    let manifest = read_scenario_manifest(path)?;
+    let replace_existing = matches!(mode.as_deref(), Some("replace"));
+    run_exclusive_operation(move |db| {
+        let current_preview = preview_scenario_manifest(
+            db,
+            &manifest,
+            replace_existing,
+            &collect_known_skill_paths(db)?,
+        )?;
+        verify_operation_plan(&current_preview.plan_token, plan_token.as_deref())?;
+        let scenario_count = merge_scenario_manifest(db, manifest, replace_existing)?;
+        Ok(format!(
+            "{}导入 {} 个场景",
+            if replace_existing {
+                "已替换并"
+            } else {
+                "已"
+            },
+            scenario_count
+        ))
+    })
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ScenarioManifest {
