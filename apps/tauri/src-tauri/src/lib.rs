@@ -182,13 +182,8 @@ async fn rollback_skill_profile() -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn get_all_assistants() -> Result<Vec<AIAssistant>, String> {
-    run_blocking_task(core_api::get_all_assistants).await?
-}
-
-#[tauri::command]
-async fn get_library_skills() -> Result<Vec<Skill>, String> {
-    run_blocking_task(core_api::get_library_skills).await?
+async fn dashboard_inventory() -> Result<(Vec<AIAssistant>, Vec<Skill>), String> {
+    run_blocking_task(core_api::dashboard_inventory).await?
 }
 
 #[tauri::command]
@@ -594,8 +589,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            get_all_assistants,
-            get_library_skills,
+            dashboard_inventory,
             get_library_settings,
             set_library_root,
             inspect_project,

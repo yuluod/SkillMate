@@ -109,8 +109,10 @@ describe("Dashboard 数据加载", () => {
 
   it("可选模块失败时仍返回助手和其他可用数据", async () => {
     invoke.mockImplementation(async (command) => {
-      if (command === "get_all_assistants") return [{ name: "Codex", skills: [] }];
-      if (command === "get_library_skills") return [{ name: "writer", path: "/tmp/skillmate/skills/writer" }];
+      if (command === "dashboard_inventory") return [
+        [{ name: "Codex", skills: [] }],
+        [{ name: "writer", path: "/tmp/skillmate/skills/writer" }],
+      ];
       if (command === "get_all_tags") throw new Error("标签数据库不可用");
       if (command === "get_scenarios") return [{ id: "writing", name: "写作" }];
       if (command === "get_git_backup") return { enabled: true, repo_path: "/tmp/backup" };
@@ -135,7 +137,7 @@ describe("Dashboard 数据加载", () => {
     invoke.mockRejectedValueOnce(new Error("助手目录不可读"));
 
     await expect(skillmateApi.inventory.loadDashboard()).rejects.toThrow("助手目录不可读");
-    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(invoke.mock.calls).toEqual([["dashboard_inventory"]]);
   });
 
   it("概览聚焦本机状态并保留直接添加入口", () => {

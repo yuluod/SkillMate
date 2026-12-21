@@ -26,8 +26,7 @@ const risky = {
 
 function start(skills = [healthy, risky], checkedState = "behind", assistants = []) {
   invoke.mockImplementation(async (command, args) => {
-    if (command === "get_all_assistants") return assistants;
-    if (command === "get_library_skills") return skills;
+    if (command === "dashboard_inventory") return [assistants, skills];
     if (["get_all_tags", "get_scenarios", "list_trashed_skills", "list_ignored_skills"].includes(command)) return [];
     if (command === "get_git_backup") return { enabled: false, repo_path: "", remote_url: "" };
     if (command === "get_library_settings") return { path: "/tmp/skillmate", configurable: true };
@@ -126,7 +125,7 @@ describe("技能库与父页面协作", () => {
     expect(within(row).getByRole("button", { name: "更新" })).toBeTruthy();
     await user.click(row);
     expect(screen.getByText("发现更新，可由 SkillMate 安装")).toBeTruthy();
-    expect(invoke.mock.calls.filter(([command]) => command === "get_library_skills")).toHaveLength(1);
+    expect(invoke.mock.calls.filter(([command]) => command === "dashboard_inventory")).toHaveLength(1);
   });
 
   it.each([
@@ -162,8 +161,7 @@ describe("技能库与父页面协作", () => {
     };
     let ignored = [];
     invoke.mockImplementation(async (command, args) => {
-      if (command === "get_all_assistants") return [];
-      if (command === "get_library_skills") return [external, healthy];
+      if (command === "dashboard_inventory") return [[], [external, healthy]];
       if (command === "list_ignored_skills") return ignored;
       if (command === "set_skill_ignore") {
         if (args.ignored) ignored = [...ignored, args.skillPath];
@@ -254,8 +252,7 @@ describe("技能库与父页面协作", () => {
   it("更新快照在详情栏提供一键回滚并复用两阶段确认", async () => {
     const user = userEvent.setup();
     invoke.mockImplementation(async (command, args = {}) => {
-      if (command === "get_all_assistants") return [];
-      if (command === "get_library_skills") return [healthy];
+      if (command === "dashboard_inventory") return [[], [healthy]];
       if (command === "list_skill_snapshots") {
         return [{ snapshotDir: "/tmp/snapshot", ref: "old-ref", contentHash: "hash", createdAt: 1 }];
       }

@@ -13,10 +13,7 @@ export function invokeSkillMateCommand(command, args) {
 }
 
 async function loadDashboard() {
-  const [assistants, librarySkills] = await Promise.all([
-    invoke("get_all_assistants"),
-    invoke("get_library_skills"),
-  ]);
+  const [assistants, librarySkills] = await invoke("dashboard_inventory");
   const [tagsResult, scenariosResult, gitResult, ignoredResult] = await Promise.allSettled([
     invoke("get_all_tags"),
     invoke("get_scenarios"),
