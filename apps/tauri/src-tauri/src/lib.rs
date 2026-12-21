@@ -392,11 +392,6 @@ fn restore_trashed_skill(
 }
 
 #[tauri::command]
-fn purge_trashed_skill(state: tauri::State<'_, AppState>, token: String) -> Result<bool, String> {
-    core_api::purge_trashed_skill(&state, token)
-}
-
-#[tauri::command]
 async fn search_market(source: String, query: String) -> Result<MarketSearchResponse, String> {
     run_blocking_task(move || core_api::search_market(source, query)).await?
 }
@@ -620,7 +615,6 @@ pub fn run() {
             list_trashed_skills,
             trash_skill,
             restore_trashed_skill,
-            purge_trashed_skill,
             unlink_symlink_skill,
             get_skill_readme,
             search_skill_bodies,

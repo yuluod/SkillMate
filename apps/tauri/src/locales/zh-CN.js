@@ -221,7 +221,7 @@ const zhCN = {
   "duplicates.copies": "{count} 个副本",
   "dashboard.duplicateBody": "同一份内容散落在多个目录。接管其中一个并启用到其余平台，即可收敛为单一来源。",
   "trash.title": "移入可撤销暂存区",
-  "trash.message": "确定要移除「{name}」吗？{shared}你可以在 60 秒内撤销。",
+  "trash.message": "确定要移除「{name}」吗？{shared}你可以在 120 秒内撤销。",
   "trash.shared": "该目录同时被 {assistants} 使用，移除后这些平台都会失去该 Skill。",
   "trash.action": "移除 Skill",
   "trash.done": "已将 {name} 移入暂存区",

@@ -220,7 +220,7 @@ const en = {
   "duplicates.copies": "{count} copies",
   "dashboard.duplicateBody": "The same content lives in multiple directories. Adopt one copy and enable it everywhere to converge on a single source.",
   "trash.title": "Move to undoable trash",
-  "trash.message": "Remove “{name}”? {shared}You can undo this for 60 seconds.",
+  "trash.message": "Remove “{name}”? {shared}You can undo this for 120 seconds.",
   "trash.shared": "This directory is shared by {assistants}. Removing it affects all of those platforms. ",
   "trash.action": "Remove Skill",
   "trash.done": "Moved {name} to trash",
