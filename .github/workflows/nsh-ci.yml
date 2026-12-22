@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "crates/skillmate-core/**"
-      - "rust-toolchain.toml"
       - "apps/nsh/**"
       - ".github/actions/setup-nsh/**"
       - ".github/workflows/nsh-*.yml"
@@ -14,7 +13,6 @@ on:
       - main
     paths:
       - "crates/skillmate-core/**"
-      - "rust-toolchain.toml"
       - "apps/nsh/**"
       - ".github/actions/setup-nsh/**"
       - ".github/workflows/nsh-*.yml"
@@ -29,7 +27,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_VERSION: 1.100.0
+  RUST_VERSION: stable
 
 jobs:
   nsh:

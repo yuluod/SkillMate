@@ -8,7 +8,7 @@
 
 - Node.js 26.x LTS（见 `.nvmrc`）
 - pnpm 12.18.0（见 `package.json#packageManager`）
-- Rust 1.100.0（见 `rust-toolchain.toml`）
+- Rust stable（rustup 默认通道，不锁定具体版本）
 - 当前平台所需的 Tauri v2 系统依赖
 
 先切换到 `.nvmrc` 指定的 Node.js 版本，再安装 Corepack 并启用 pnpm：

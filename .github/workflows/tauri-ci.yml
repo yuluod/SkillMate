@@ -6,7 +6,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - "apps/tauri/**"
       - "package.json"
       - "pnpm-*.yaml"
@@ -21,7 +20,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - "apps/tauri/**"
       - "package.json"
       - "pnpm-*.yaml"
@@ -40,7 +38,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   PNPM_VERSION: 12.18.0
-  RUST_VERSION: 1.100.0
+  RUST_VERSION: stable
 
 jobs:
   frontend:
@@ -112,7 +110,7 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${RUST_VERSION}" --profile minimal --component rustfmt,clippy
 
       - name: Cache Rust
@@ -146,7 +144,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust

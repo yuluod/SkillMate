@@ -6,7 +6,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - ".github/workflows/core-ci.yml"
   push:
     branches:
@@ -15,7 +14,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - ".github/workflows/core-ci.yml"
 
 permissions:
@@ -27,7 +25,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_VERSION: 1.100.0
+  RUST_VERSION: stable
 
 jobs:
   core:

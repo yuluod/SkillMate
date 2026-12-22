@@ -21,7 +21,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   PNPM_VERSION: 12.18.0
-  RUST_VERSION: 1.100.0
+  RUST_VERSION: stable
 
 jobs:
   frontend-test:
@@ -65,7 +65,7 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust
@@ -90,7 +90,7 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust
@@ -127,7 +127,7 @@ jobs:
             patchelf \
             rpm
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust
@@ -271,7 +271,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: |
           rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
           rustup target add aarch64-apple-darwin --toolchain "${{ env.RUST_VERSION }}"
@@ -323,7 +323,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust
@@ -393,7 +393,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install pinned Rust
+      - name: Install Rust
         run: rustup toolchain install "${{ env.RUST_VERSION }}" --profile minimal
 
       - name: Cache Rust

@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- Rust 工具链改为跟随 rustup stable，不再锁定 1.100.0，并移除 `rust-toolchain.toml` 与 CI 的固定版本覆盖。
+
 ## [0.3.0] - 2026-12-16
 
 ### 新增

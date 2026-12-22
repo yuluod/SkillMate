@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { buildLatestMetadata, REQUIRED_UPDATER_PLATFORMS } from "./generate-latest.mjs";
@@ -393,7 +393,6 @@ test("工作流 Action 必须固定完整提交 SHA", () => {
 test("公开仓库必须提供完整许可证、贡献与安全治理文件", () => {
   const license = readText("LICENSE");
   const packageJson = readJson("package.json");
-  const toolchain = readText("rust-toolchain.toml");
   const dependabot = readText(".github/dependabot.yml");
 
   assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE/);
@@ -401,20 +400,19 @@ test("公开仓库必须提供完整许可证、贡献与安全治理文件", ()
   assert.ok(license.length > 30_000);
   assert.match(readText("SECURITY.md"), /Report a vulnerability/);
   assert.match(readText("CONTRIBUTING.md"), /cargo clippy/);
-  // 三处版本声明互相应一致，避免升级时漏改某个文件。
+  // Node 版本声明互相应一致，避免升级时漏改某个文件。
   const nodeChannel = readText(".nvmrc").trim();
   assert.match(nodeChannel, /^\d+(?:\.\d+){0,2}$/);
   assert.equal(packageJson.engines.node, `^${nodeChannel}`);
   assert.equal(packageJson.devEngines.runtime.version, `^${nodeChannel}`);
-  const rustVersion = toolchain.match(/^channel\s*=\s*"([^"]+)"/m);
-  assert.ok(rustVersion, "rust-toolchain.toml 必须声明 channel");
-  const escapedRustVersion = rustVersion[1].replaceAll(".", "\\.");
-  assert.match(readText("CONTRIBUTING.md"), new RegExp(`Rust ${escapedRustVersion}`));
+  // Rust 跟随 rustup 的 stable 通道，不锁定具体版本。
+  assert.equal(existsSync(resolve(repoRoot, "rust-toolchain.toml")), false);
+  assert.match(readText("CONTRIBUTING.md"), /Rust stable/);
   for (const path of [".github/workflows/tauri-ci.yml", ".github/workflows/tauri-release.yml"]) {
     assert.match(
       readText(path),
-      new RegExp(`RUST_VERSION: ${escapedRustVersion}`),
-      `${path} 的 RUST_VERSION 必须与 rust-toolchain.toml 一致`,
+      /RUST_VERSION: stable/,
+      `${path} 的 RUST_VERSION 必须使用 stable`,
     );
   }
   assert.match(dependabot, /package-ecosystem: npm/);

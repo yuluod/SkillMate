@@ -6,7 +6,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - "apps/cli/**"
       - ".github/workflows/cli-ci.yml"
       - "package.json"
@@ -17,7 +16,6 @@ on:
       - "crates/skillmate-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "rust-toolchain.toml"
       - "apps/cli/**"
       - ".github/workflows/cli-ci.yml"
       - "package.json"
@@ -31,7 +29,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_VERSION: 1.100.0
+  RUST_VERSION: stable
 
 jobs:
   cli:
