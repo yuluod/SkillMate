@@ -20,8 +20,12 @@ import codebuddyLogo from "../assets/brands/codebuddy.svg";
 import antigravityLogo from "../assets/brands/antigravity.svg";
 import { useI18n } from "../lib/i18n.jsx";
 import { toUserErrorMessage } from "../lib/errorMessage.mjs";
+import { animateElement, canAnimate, createContinuity, createFlipTracker, createIndicator, enterAfterMove, MOTION, prefersReducedMotion } from "../lib/motion.mjs";
 import { SurfaceHeader, SurfaceSectionHeader } from "./SurfaceHeader.jsx";
 import { skillmateApi } from "../lib/skillmateApi.js";
+
+// 桌面端行 → 详情栏的标题延续时长：取手机端全屏展开（450–700ms）的三分之二以下，键盘触发更短。
+const MOTION_DETAIL_MS = 260;
 
 const AI_META = {
   claude: { bg: "#d97757", src: claudeLogo, mode: "contain" },
@@ -103,6 +107,7 @@ const SkillRow = React.memo(function SkillRow({
   onRemove,
   ignored = false,
   onIgnore,
+  continuity,
 }) {
   const locations = skillLocations(skill, card);
   const status = card.needsAttention
@@ -113,17 +118,69 @@ const SkillRow = React.memo(function SkillRow({
   const singleDeployment = Array.isArray(skill.deployments) && skill.deployments.length === 1
     ? skill.deployments[0]
     : null;
+  // 点击行前记录标题与图标的当前位置，详情栏挂载后从这两个位置延续过去。
+  const openDetail = () => {
+    continuity?.remember(`title:${skill.path}`, rowRef.current?.querySelector(".skill-title"));
+    continuity?.remember(`icon:${skill.path}`, rowRef.current?.querySelector(".library-skill-icon"));
+    onOpenPreview(skill.path);
+  };
+  const rowRef = React.useRef(null);
+  const moreRef = React.useRef(null);
+  // 「···」行内菜单：展开时面板自按钮边角生长、条目按 25ms 交错淡入。
+  // <details> 关闭后内容即刻隐藏，无法事后补动画，所以收起时先拦截点击、播完缩回再真正关闭。
+  React.useEffect(() => {
+    const details = moreRef.current;
+    const summary = details?.querySelector("summary");
+    if (!details || !summary) return undefined;
+    let closing = null;
+    const grow = () => {
+      closing?.cancel();
+      closing = null;
+      const actions = details.querySelector(".registry-more-actions");
+      if (!actions) return;
+      actions.style.transformOrigin = "top right";
+      animateElement(actions, [
+        { opacity: 0, transform: "scale(0.85)" },
+        { opacity: 1, transform: "none" },
+      ], { duration: MOTION.menuMs, easing: MOTION.expand });
+      Array.from(actions.children).forEach((child, index) => {
+        animateElement(child, [{ opacity: 0 }, { opacity: 1 }], {
+          duration: MOTION.menuMs * 0.6, delay: MOTION.menuMs * 0.5 + index * MOTION.staggerMs, easing: "ease", fill: "backwards",
+        });
+      });
+    };
+    const onSummaryClick = (event) => {
+      if (!details.open || prefersReducedMotion()) return;
+      const actions = details.querySelector(".registry-more-actions");
+      if (!actions || !canAnimate(actions)) return;
+      event.preventDefault();
+      closing = animateElement(actions, [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "scale(0.85)" },
+      ], { duration: MOTION.menuMs * 0.8, easing: MOTION.move, fill: "forwards" });
+      if (closing) closing.finished.catch(() => {}).finally(() => { details.open = false; });
+    };
+    details.addEventListener("toggle", grow);
+    summary.addEventListener("click", onSummaryClick);
+    return () => {
+      details.removeEventListener("toggle", grow);
+      summary.removeEventListener("click", onSummaryClick);
+      closing?.cancel();
+    };
+  }, []);
   return (
     <div
+      ref={rowRef}
       className={`skill-row library-row${previewed ? " previewed" : ""}${checked ? " checked" : ""}`}
       role="row"
       tabIndex={0}
       aria-selected={previewed}
-      onClick={() => onOpenPreview(skill.path)}
+      data-flip-id={skill.path}
+      onClick={() => openDetail()}
       onKeyDown={(event) => {
         if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
           event.preventDefault();
-          onOpenPreview(skill.path);
+          openDetail();
         }
       }}
     >
@@ -167,7 +224,7 @@ const SkillRow = React.memo(function SkillRow({
       ) : <span title={status}>{status}</span>}
       {card.hasUpdate && card.canSync && card.needsAttention && <small>{status}</small>}
       </div>
-      <details className="registry-more skill-more" onClick={(event) => event.stopPropagation()}>
+      <details ref={moreRef} className="registry-more skill-more" onClick={(event) => event.stopPropagation()}>
         <summary className="btn btn-ghost btn-sm" role="button" aria-label={t("skills.moreActions", { name: skill.name })}><Icon name="more" size={17} /></summary>
         <div className="registry-more-actions">
           <button className="btn btn-ghost btn-sm" onClick={() => onEditTags(skill)} aria-label={t("skills.editTags", { name: skill.name })}><Icon name="tag" size={15} />{t("skills.tagsAction")}</button>
@@ -188,11 +245,14 @@ const SkillRow = React.memo(function SkillRow({
   );
 });
 
-function SkillDetailPane({ skill, card, tags, t, onClose, onPreview, onUpdate, onCheck, onEnable, onAdopt, onEditTags, onUnlink, onOpenDirectory, onRollback, dataRevision = 0 }) {
+function SkillDetailPane({ skill, card, tags, t, onClose, onPreview, onUpdate, onCheck, onEnable, onAdopt, onEditTags, onUnlink, onOpenDirectory, onRollback, dataRevision = 0, continuity }) {
   // 更新快照：打开详情时查询，并在数据刷新（更新/回滚成功）后重查，
   // 保证「最需要回滚的时刻」入口可见、版本标签同步。
   const [snapshots, setSnapshots] = React.useState(null);
   const skillPath = skill?.path || "";
+  const paneRef = React.useRef(null);
+  const titleRef = React.useRef(null);
+  const iconRef = React.useRef(null);
   React.useEffect(() => {
     if (!skillPath) return undefined;
     let cancelled = false;
@@ -203,29 +263,47 @@ function SkillDetailPane({ skill, card, tags, t, onClose, onPreview, onUpdate, o
       .catch(() => { if (!cancelled) setSnapshots([]); });
     return () => { cancelled = true; };
   }, [skillPath, dataRevision]);
+  // 标题与图标从被点击的行延续过来（同一文字做字号缩放）；其余内容在位移过半后淡入。
+  // 从启用面板返回时 skillPath 不变，改由 pane-title 记录的存在触发原路退回。
+  React.useLayoutEffect(() => {
+    if (!skillPath || !continuity) return;
+    if (continuity.has("pane-title")) {
+      continuity.continueFrom("pane-title", titleRef.current, { duration: MOTION.flipMs });
+    } else {
+      continuity.continueFrom(`title:${skillPath}`, titleRef.current, { duration: MOTION_DETAIL_MS });
+      continuity.continueFrom(`icon:${skillPath}`, iconRef.current, { duration: MOTION_DETAIL_MS });
+    }
+    enterAfterMove(paneRef.current?.querySelector(".library-detail-body"), MOTION_DETAIL_MS, { distance: 6 });
+  }, [skillPath, continuity]);
+  // 启用面板在同一个位置替换详情：记下标题当前位置，面板挂载后从这里延续。
+  const enableFromPane = (target) => {
+    continuity?.remember("enable-title", titleRef.current);
+    onEnable(target);
+  };
   if (!skill || !card) return null;
   const singleDeployment = skill.deployments?.length === 1 ? skill.deployments[0] : null;
   const locations = skillLocations(skill, card);
   const latestSnapshot = snapshots?.length > 0 ? snapshots[0] : null;
   return (
-    <aside className="skill-pane library-detail" aria-label={t("skills.detailLabel", { name: card.title })}>
+    <aside ref={paneRef} className="skill-pane library-detail" aria-label={t("skills.detailLabel", { name: card.title })}>
       <div className="library-detail-top">
         <span>{t("skills.details")}</span>
         <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t("skills.detailClose")}><Icon name="x" size={16} /></button>
       </div>
       <div className="skill-pane-head">
-        <span className="library-skill-icon"><Icon name="box" size={24} /></span>
+        <span ref={iconRef} className="library-skill-icon"><Icon name="box" size={24} /></span>
         <div className="skill-pane-id">
-          <h2>{card.title}</h2>
+          <h2 ref={titleRef}>{card.title}</h2>
           <span className="library-detail-owner">{card.managerLabel} · {card.contentSourceLabel}</span>
         </div>
       </div>
+      <div className="library-detail-body">
       {card.description && <p className="library-detail-description">{card.description}</p>}
       <div className="library-primary-actions">
         {card.hasUpdate && card.canSync ? (
           <button className="btn btn-primary" disabled={card.updateBusy} onClick={() => onUpdate(skill.path)}><Icon name="download" size={16} />{t("skills.viewUpdate")}</button>
         ) : card.canEnable ? (
-          <button className="btn btn-primary" onClick={() => onEnable(skill)} aria-label={t("skills.enable", { name: skill.name })}><Icon name="plus" size={16} />{t("skills.enableTo")}</button>
+          <button className="btn btn-primary" onClick={() => enableFromPane(skill)} aria-label={t("skills.enable", { name: skill.name })}><Icon name="plus" size={16} />{t("skills.enableTo")}</button>
         ) : card.canAdopt ? (
           <button className="btn btn-primary" onClick={() => onAdopt({ skill, assistant: skill.ai, projectPath: skill.scope === "project" ? skill.project_path || "" : "" })} aria-label={t("adoption.actionFor", { name: skill.name })}><Icon name="branch" size={16} />{t("adoption.action")}</button>
         ) : null}
@@ -251,7 +329,7 @@ function SkillDetailPane({ skill, card, tags, t, onClose, onPreview, onUpdate, o
             </div>
           ))}
         </div>
-        {card.hasUpdate && card.canSync && card.canEnable && <button className="btn btn-ghost btn-sm" onClick={() => onEnable(skill)} aria-label={t("skills.enable", { name: skill.name })}><Icon name="plus" size={14} />{t("skills.addLocation")}</button>}
+        {card.hasUpdate && card.canSync && card.canEnable && <button className="btn btn-ghost btn-sm" onClick={() => enableFromPane(skill)} aria-label={t("skills.enable", { name: skill.name })}><Icon name="plus" size={14} />{t("skills.addLocation")}</button>}
       </section>
       <section className="skill-pane-block library-detail-section">
         <div className="library-section-title"><h3>{t("skills.sourceAndManager")}</h3></div>
@@ -278,6 +356,7 @@ function SkillDetailPane({ skill, card, tags, t, onClose, onPreview, onUpdate, o
         <p className="skill-pane-path" title={skill.path}>{formatHomePath(skill.path)}</p>
         {card.updateSummary && !card.needsAttention && !card.hasUpdate && <p className="skill-pane-note">{card.updateSummary}</p>}
       </details>
+      </div>
       <div className="skill-pane-foot">
         {card.canCheck && onCheck && <button className="btn btn-ghost btn-sm" disabled={card.updateBusy} onClick={() => onCheck(skill.path)} aria-label={t("preview.checkUpdate")}><Icon name="refresh" size={14} />{t("preview.checkUpdate")}</button>}
         {latestSnapshot && onRollback && <button className="btn btn-ghost btn-sm" disabled={card.updateBusy} onClick={() => onRollback(skill.path)} aria-label={t("skills.rollbackAction")}><Icon name="undo" size={14} />{t("skills.rollbackAction")}</button>}
@@ -319,6 +398,7 @@ export function SkillsView({
   onClearTags,
   onManageTags,
   filterRequest,
+  continuity: sharedContinuity,
   ignoredPaths = null,
   onIgnore,
   activeScenario,
@@ -340,6 +420,53 @@ export function SkillsView({
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [previewPath, setPreviewPath] = React.useState("");
   const [detailOpen, setDetailOpen] = React.useState(false);
+  // 行标题/图标 → 详情栏标题/图标的跨节点延续。优先复用 App 传入的实例，
+  // 以便概览状态摘要 → 筛选片的跨页延续；单独渲染时自建一个。
+  const [ownContinuity] = React.useState(() => createContinuity());
+  const continuity = sharedContinuity || ownContinuity;
+  // 状态筛选共用一个选中胶囊；列表按行做 FLIP。
+  const statusFiltersRef = React.useRef(null);
+  const filterIndicatorRef = React.useRef(null);
+  const listRef = React.useRef(null);
+  const [filterIndicator] = React.useState(() => createIndicator());
+  const [flipTracker] = React.useState(() => createFlipTracker());
+  const filterAnimatedRef = React.useRef(statusFilter);
+  // 每次提交后：行从上一次提交的位置过渡到新位置，筛选、搜索、排序与增删共用这一条路径。
+  React.useLayoutEffect(() => {
+    flipTracker.update(listRef.current);
+  });
+  // 筛选胶囊：切换时从当前帧接管；目标项尺寸变化（计数增减）时静默校正落位。
+  // 从概览状态摘要跳来时，同一组文字与计数由筛选片从统计卡延续过来，胶囊直接落位不再滑动。
+  React.useLayoutEffect(() => {
+    const target = statusFiltersRef.current?.querySelector(".filter-chip.active");
+    if (!target) return;
+    if (filterAnimatedRef.current === statusFilter) {
+      filterIndicator.sync(filterIndicatorRef.current, target);
+    } else if (continuity.has("filter-source")) {
+      filterIndicator.place(filterIndicatorRef.current, target);
+      continuity.continueFrom("filter-source", target, { base: target.closest(".content") });
+    } else {
+      filterIndicator.move(filterIndicatorRef.current, target);
+    }
+    filterAnimatedRef.current = statusFilter;
+  });
+  // 启用面板挂载：标题从详情标题延续；卸载前（清理函数在 DOM 变更前运行）记下标题位置，
+  // 详情挂载时原路退回。依赖「是否打开」而不是面板元素：面板元素随每次渲染重建。
+  const enableSlotRef = React.useRef(null);
+  const enableOpen = Boolean(enablePanel);
+  React.useLayoutEffect(() => {
+    const panel = enableSlotRef.current?.firstElementChild;
+    const heading = panel?.querySelector("h2");
+    if (!panel || !heading) return undefined;
+    continuity.continueFrom("enable-title", heading, { duration: MOTION.flipMs });
+    // 其余内容在位移过半后淡入；标题正在延续，不参与淡入。
+    Array.from(panel.children).forEach((child) => {
+      if (child !== heading) enterAfterMove(child, MOTION.flipMs);
+    });
+    return () => {
+      if (heading.isConnected) continuity.remember("pane-title", heading);
+    };
+  }, [enableOpen, continuity]);
 
   React.useEffect(() => {
     if (filterRequest?.filter) setStatusFilter(filterRequest.filter);
@@ -428,7 +555,8 @@ export function SkillsView({
         </div>
       )}
           <div className="skills-filters">
-            <div className="skills-status-filters">
+            <div className="skills-status-filters" ref={statusFiltersRef}>
+              <span className="filter-indicator" ref={filterIndicatorRef} aria-hidden="true" />
             <button className={`filter-chip${statusFilter === "all" ? " active" : ""}`} aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>{t("skills.filterAll")}<span>{notIgnoredCount}</span></button>
               <button className={`filter-chip${statusFilter === "notEnabled" ? " active" : ""}`} aria-pressed={statusFilter === "notEnabled"} onClick={() => setStatusFilter("notEnabled")}>{t("skills.filterNotEnabled")}<span>{notEnabledCount}</span></button>
             <button className={`filter-chip warn${statusFilter === "updates" ? " active" : ""}`} aria-pressed={statusFilter === "updates"} onClick={() => setStatusFilter("updates")}>{t("skills.filterUpdates")}<span>{updatesCount}</span></button>
@@ -486,7 +614,7 @@ export function SkillsView({
               </div>
             </div>
           ) : (
-            <div className="skill-list library-list" role="table" aria-label={t("skills.title")}>
+            <div className="skill-list library-list" role="table" aria-label={t("skills.title")} ref={listRef}>
               <div className="library-columns" role="row">
                 <span role="columnheader">{t("skills.columnSkill")}</span>
                 <span role="columnheader">{t("skills.detailAgents")}</span>
@@ -505,6 +633,7 @@ export function SkillsView({
                     t={t}
                     ignored={isIgnored(skill)}
                     onIgnore={onIgnore}
+                    continuity={continuity}
                     onToggleSelection={onToggleSelection}
                     onOpenPreview={(path) => { onCloseEnable?.(); setPreviewPath(path); setDetailOpen(true); }}
                     onUpdate={onUpdate}
@@ -519,7 +648,12 @@ export function SkillsView({
           )}
           <footer className="library-list-footer"><span>{t("skills.countFiltered", { count: visibleSkills.length, total: totalSkillCount })}</span><span><Icon name="shield" size={13} />{t("skills.readOnlyNote")}</span></footer>
         </div>
-        {enablePanel || <SkillDetailPane
+        {enablePanel ? (
+          // 启用面板替换详情：标题从详情标题的位置延续过来，面板正文在位移过半后淡入。
+          <div className="library-enable-slot" ref={enableSlotRef}>
+            {enablePanel}
+          </div>
+        ) : <SkillDetailPane
           skill={previewSkill}
           card={previewCard}
           tags={tags}
@@ -535,6 +669,7 @@ export function SkillsView({
           onOpenDirectory={onOpenDirectory}
           onRollback={onRollback}
           dataRevision={dataRevision}
+          continuity={continuity}
         />}
         {!enablePanel && !previewSkill && totalSkillCount > 0 && <aside className="library-detail-empty"><Icon name="preview" size={24} /><p>{t("skills.selectDetail")}</p></aside>}
       </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from "react";
 import { IconContext } from "@phosphor-icons/react";
 import Icon from "./components/Icon.jsx";
 import appIcon from "../src-tauri/icons/128x128.png";
@@ -50,6 +50,7 @@ import UpdatePreviewModal from "./components/UpdatePreviewModal.jsx";
 import RollbackPreviewModal from "./components/RollbackPreviewModal.jsx";
 import { createResettableTimer } from "./lib/toastTimer.mjs";
 import { toUserErrorMessage } from "./lib/errorMessage.mjs";
+import { createContinuity, createIndicator, enterAfterMove, lastTriggerElement, MOTION, trackTriggers } from "./lib/motion.mjs";
 import { skillmateApi } from "./lib/skillmateApi.js";
 
 const EMPTY_DATA = { assistants: [], librarySkills: [], ignoredPaths: [], git: { enabled: false, remote_url: "" } };
@@ -166,8 +167,14 @@ function App() {
   const [data, setData] = useState(EMPTY_DATA);
   const [view, setView] = useState(getInitialView);
   const [skillFilterRequest, setSkillFilterRequest] = useState({ filter: "all", nonce: 0 });
+  // 跨页延续：概览状态摘要里的「可更新 3」与技能库的「可更新 3」筛选片是同一组文字与计数。
+  const [appContinuity] = useState(() => createContinuity());
 
   function openSkills(filter = "all") {
+    const trigger = lastTriggerElement();
+    if (trigger?.closest(".dash-stats")) {
+      appContinuity.remember("filter-source", trigger, trigger.closest(".content"));
+    }
     setSkillFilterRequest((current) => ({ filter, nonce: current.nonce + 1 }));
     setView("skills");
   }
@@ -186,6 +193,24 @@ function App() {
   const [toastState, setToastState] = useState({ show: false, msg: "", type: "", action: "", actionLabel: "", skipLabel: "" });
   const [theme, setTheme] = useState(getSavedThemeMode);
   const [skin, setSkin] = useState(getSavedSkin);
+  // 主导航共用一个选中胶囊：切换时从当前帧平移到下一个入口，前缘先走。
+  // 每次提交后静默校正落位（入口计数变化、皮肤切换）；窗口尺寸变化属于静态落位，不做动画。
+  const navItemsRef = useRef(null);
+  const navCapsuleRef = useRef(null);
+  const navIndicator = useMemo(() => createIndicator(), []);
+  const navAnimatedRef = useRef(view);
+  useLayoutEffect(() => {
+    const target = navItemsRef.current?.querySelector(".nav-item.active");
+    if (!target) return;
+    if (navAnimatedRef.current === view) navIndicator.sync(navCapsuleRef.current, target);
+    else navIndicator.move(navCapsuleRef.current, target, { duration: MOTION.indicatorMs });
+    navAnimatedRef.current = view;
+  });
+  useEffect(() => {
+    const place = () => navIndicator.place(navCapsuleRef.current, navItemsRef.current?.querySelector(".nav-item.active"));
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [navIndicator]);
   const [settingsTab, setSettingsTab] = useState(getInitialSettingsTab);
   const [loadError, setLoadError] = useState(null);
   const [driftGroup, setDriftGroup] = useState(null);
@@ -209,6 +234,16 @@ function App() {
   const searchRef = useRef(null);
   const searchRequestedRef = useRef(false);
   const contentRef = useRef(null);
+  // 页面内容从所选标签同侧进入：向下切换从下方淡入，向上则从上方；首帧不播。
+  const navOrderRef = useRef(null);
+  useLayoutEffect(() => {
+    const previousIndex = navOrderRef.current;
+    navOrderRef.current = NAV_VIEW_KEYS.indexOf(view);
+    const content = contentRef.current;
+    if (previousIndex === null || !content) return;
+    const direction = Math.sign(navOrderRef.current - previousIndex) || 1;
+    enterAfterMove(content, MOTION.flipMs, { distance: 8 * direction });
+  }, [view]);
   const toastTimerRef = useRef(null);
   const mountedRef = useRef(false);
   const loadRequestRef = useRef(0);
@@ -273,6 +308,8 @@ function App() {
   // 初始加载需要在 StrictMode 下保持幂等，并避免卸载后继续写状态。
   useEffect(() => {
     mountedRef.current = true;
+    // 记录最近一次被点击的控件，供弹窗等从触发源生长（macOS 的 WebView 点击不给按钮焦点）。
+    trackTriggers();
     loadData({ resetUpdates: false });
     return () => {
       mountedRef.current = false;
@@ -756,7 +793,8 @@ function App() {
 
       <div className="layout">
         <nav className="sidebar" aria-label={t("nav.primary")}>
-          <div className="nav-items">
+          <div className="nav-items" ref={navItemsRef}>
+            <span className="nav-capsule" ref={navCapsuleRef} aria-hidden="true" />
             {NAV_VIEW_KEYS.map((k) => {
               const v = VIEWS[k];
               return (
@@ -822,6 +860,7 @@ function App() {
               discoveryOpen={discoveryOpen}
               discovery={discoveryOpen ? <MarketDiscovery onInstall={installMarketSkill} installedSkills={allSkills} /> : null}
               filterRequest={skillFilterRequest}
+              continuity={appContinuity}
               ignoredPaths={ignoredSet}
               onIgnore={setSkillIgnored}
               activeScenario={activeScenario}

@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
 import { AiAvatar } from "./InventoryViews.jsx";
 import { useI18n } from "../lib/i18n.jsx";
 import { SurfaceHeader } from "./SurfaceHeader.jsx";
 import { buildSkillCardView } from "../lib/skillmate.mjs";
+import { MOTION, animateElement, canAnimate, placementTransform, prefersReducedMotion, transformStyle } from "../lib/motion.mjs";
 
 function skillHue(name = "") {
   let hash = 0;
@@ -32,6 +33,56 @@ export default function ScenarioView({ scenarios, skills, flow, onEnable, toolba
     flow.editor.name || flow.editor.description || flow.editor.manualInput || flow.editor.selectedPaths.length > 0
   );
   const showEditor = editorOpen || hasDraft;
+  // 编辑器自「新建场景」按钮生长：点击时记下按钮矩形，卡片挂载后从该矩形缩放到位，内容在过半后淡入。
+  const editorCardRef = useRef(null);
+  const editorOriginRef = useRef(null);
+  const editorClosingRef = useRef(null);
+  const openEditor = (event) => {
+    editorOriginRef.current = event.currentTarget.getBoundingClientRect();
+    setEditorOpen(true);
+  };
+  const collapseEditor = () => {
+    const card = editorCardRef.current;
+    // 有草稿时「收起」只标记状态、编辑器保持显示（清空草稿后才关闭），与原有行为一致，此时不播退出动画。
+    if (hasDraft || !card || !canAnimate(card) || prefersReducedMotion() || editorClosingRef.current) {
+      setEditorOpen(false);
+      return;
+    }
+    card.style.pointerEvents = "none";
+    editorClosingRef.current = animateElement(card, [
+      { transform: "none", opacity: 1, transformOrigin: "top right" },
+      { transform: "translateY(-10px) scale(0.92)", opacity: 0, transformOrigin: "top right" },
+    ], { duration: MOTION.menuMs * 0.7, easing: MOTION.move, fill: "forwards" });
+    if (!editorClosingRef.current) {
+      card.style.pointerEvents = "";
+      setEditorOpen(false);
+      return;
+    }
+    editorClosingRef.current.finished.catch(() => {}).finally(() => {
+      setEditorOpen(false);
+      // 退出期间若出现草稿，编辑器不会卸载：撤回退出动画恢复可见。
+      if (card.isConnected) {
+        editorClosingRef.current?.cancel();
+        card.style.pointerEvents = "";
+      }
+      editorClosingRef.current = null;
+    });
+  };
+  useLayoutEffect(() => {
+    const card = editorCardRef.current;
+    const from = editorOriginRef.current;
+    editorOriginRef.current = null;
+    const to = card?.getBoundingClientRect();
+    if (!card || !from || !to || !from.width || !to.width) return;
+    const grow = placementTransform(from, to);
+    animateElement(card, [
+      { transform: transformStyle(grow), transformOrigin: "top left" },
+      { transform: "none", transformOrigin: "top left" },
+    ], { duration: MOTION.expandMs, easing: MOTION.expand });
+    Array.from(card.children).forEach((child) => animateElement(child, [{ opacity: 0 }, { opacity: 1 }], {
+      duration: MOTION.expandMs * 0.5, delay: MOTION.expandMs * 0.5, easing: "ease", fill: "backwards",
+    }));
+  });
   const filteredSkills = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) return skills;
@@ -70,12 +121,12 @@ export default function ScenarioView({ scenarios, skills, flow, onEnable, toolba
         description={t("scenarios.subtitle")}
         meta={scenarios.length}
         actions={!showEditor && (
-          <button className="btn btn-primary btn-sm" onClick={() => setEditorOpen(true)}><Icon name="plus" size={14} />{t("scenarios.editor")}</button>
+          <button className="btn btn-primary btn-sm" onClick={openEditor}><Icon name="plus" size={14} />{t("scenarios.editor")}</button>
         )}
       />
       {toolbar}
       {showEditor && (
-      <section className="scenario-editor-card">
+      <section className="scenario-editor-card" ref={editorCardRef}>
         <header className="scenario-editor-head">
           <span className="scenario-editor-icon"><Icon name="scenarios" size={20} /></span>
           <div><h3>{t("scenarios.editor")}</h3><p>{t("scenarios.editorHint")}</p></div>
@@ -145,7 +196,7 @@ export default function ScenarioView({ scenarios, skills, flow, onEnable, toolba
           <span>{t("scenarios.selectedCount", { count: selectedCount })}</span>
           <div className="card-actions">
             <button className="btn btn-secondary btn-sm" onClick={flow.editor.clear}>{t("scenarios.clear")}</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => setEditorOpen(false)}>{t("scenarios.editorCollapse")}</button>
+            <button className="btn btn-ghost btn-sm" onClick={collapseEditor}>{t("scenarios.editorCollapse")}</button>
             <button className="btn btn-primary btn-sm" disabled={flow.editor.creating} onClick={flow.editor.create}><Icon name="plus" size={14} />{t("scenarios.save")}</button>
           </div>
         </footer>

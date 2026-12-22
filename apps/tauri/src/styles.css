@@ -574,6 +574,7 @@ body {
 }
 
 .nav-items {
+  position: relative;
   flex: 1;
   padding: 18px 14px 12px;
   display: flex;
@@ -586,8 +587,28 @@ body {
 .nav-item:focus-visible,
 .dash-stats button.stat:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* 主导航共用的选中胶囊：只承载激活态的底色、边框与圆角，位置由 createIndicator 设定、移动只用 transform。
+   文字与图标颜色仍由 .nav-item.active 控制，随状态即时切换。 */
+.nav-capsule {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 0 solid transparent;
+}
+.nav-capsule::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px -15px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
 .nav-item {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -607,19 +628,12 @@ body {
 
 .nav-item:hover { background: var(--bg3); color: var(--text); }
 .nav-item.active {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: none;
   border-color: transparent;
   color: var(--accent);
   box-shadow: none;
 }
-.nav-item.active::before {
-  content: "";
-  position: absolute;
-  inset: 8px auto 8px -15px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
+.nav-item.active::before { content: none; }
 .nav-item .icon { opacity: 0.7; }
 .nav-label { white-space: nowrap; }
 .nav-item .badge { flex-shrink: 0; padding-inline: 5px; min-width: 22px; }
@@ -2353,7 +2367,18 @@ body {
     font-size: 0.66rem;
     text-align: center;
   }
-  .nav-item.active::before { inset: auto 9px -5px; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .nav-item.active::before { content: none; }
+  /* 底部导航：胶囊收为入口下方的横条（内缩与高度由 --indicator-* 告知 createIndicator）。 */
+  .nav-capsule {
+    --indicator-extend: 0px;
+    --indicator-inset-x: 9px;
+    --indicator-offset-y: 5px;
+    --indicator-height: 3px;
+    background: var(--accent);
+    border-radius: 3px 3px 0 0;
+  }
+  .nav-capsule::before { content: none; }
+  [data-skin="cardbox"] .nav-capsule { border-radius: 0; }
   .surface-header { align-items: flex-start; flex-direction: column; }
   .surface-header h2 { font-size: 1.35rem; }
   .surface-header-actions { width: 100%; justify-content: flex-start; }
@@ -2364,11 +2389,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 减弱动态效果：移除位移与缩放，只保留约 150ms 的淡入淡出。 */
   *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .app, .card, .empty-state, .modal-overlay, .modal, .toast, .undo-bar, .registry-row {
+    animation-name: fadeIn !important;
+    animation-duration: 150ms !important;
   }
 }
 
@@ -2842,13 +2872,20 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent);
 }
 
-[data-skin="ledger"] .nav-item.active {
+/* 经典台账的激活项是索引签：底色、三边框、右侧开口并向右延伸。材质落在共用胶囊上，按钮本身不再变形。 */
+[data-skin="ledger"] .nav-capsule {
+  --indicator-extend: 15px;
   background: var(--bg);
   border: var(--border-w) solid var(--rule);
   border-right-color: transparent;
   border-radius: var(--radius) 0 0 var(--radius);
-  margin-right: -15px;
-  padding-right: 27px;
+}
+[data-skin="ledger"] .nav-capsule::before { content: none; }
+[data-skin="ledger"] .nav-item.active {
+  background: none;
+  border-color: transparent;
+  margin-right: 0;
+  padding-right: 12px;
 }
 
 [data-skin="ledger"] .nav-item.active::before { content: none; }
@@ -2885,10 +2922,16 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Crect width='1' height='1' fill='%23f4f4f4' fill-opacity='0.06'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23f4f4f4' fill-opacity='0.06'/%3E%3C/svg%3E");
 }
 
+/* 复古卡片盒的激活项反相：底色在胶囊上，文字与图标颜色在按钮上。 */
 [data-skin="cardbox"] .nav-item { font-weight: 760; }
 
-[data-skin="cardbox"] .nav-item.active {
+[data-skin="cardbox"] .nav-capsule {
   background: var(--text);
+  border-radius: 0;
+}
+
+[data-skin="cardbox"] .nav-item.active {
+  background: none;
   color: var(--bg2);
 }
 
@@ -2978,11 +3021,21 @@ body {
     width: 100%;
     margin-right: 0;
     padding-right: 2px;
+    border-color: transparent;
+    border-radius: var(--radius);
+  }
+  /* 经典台账在底部导航保留带边框的矩形索引签，不收成横条。 */
+  [data-skin="ledger"] .nav-capsule {
+    --indicator-extend: 0px;
+    --indicator-inset-x: 0px;
+    --indicator-offset-y: 0px;
+    --indicator-height: 0px;
+    background: var(--bg);
     border-color: var(--rule);
     border-radius: var(--radius);
   }
 
-  [data-skin="ledger"] .nav-item.active::before { content: ""; }
+  [data-skin="ledger"] .nav-item.active::before { content: none; }
 }
 
 .modal.update-preview-modal { width: calc(100vw - 32px); max-width: 920px; }
@@ -3204,9 +3257,20 @@ body {
 .skills-tag-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .skills-tag-filters { margin-bottom: 16px; }
 .skills-filter-actions .btn { font-size: 0.75rem; }
-.skills-status-filters .filter-chip { border-color: transparent; background: transparent; border-radius: var(--radius-sm); }
-.skills-status-filters .filter-chip.active { background: var(--bg3); border-color: var(--border); color: var(--accent); }
+/* 状态筛选共用一个选中胶囊：只承载底色与边框，位置由 createIndicator 设定、移动只用 transform。 */
+.skills-status-filters { position: relative; }
+.filter-indicator {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg3);
+}
+.skills-status-filters .filter-chip { position: relative; z-index: 1; border-color: transparent; background: transparent; border-radius: var(--radius-sm); }
+.skills-status-filters .filter-chip.active { background: transparent; border-color: transparent; color: var(--accent); }
 .skills-status-filters .filter-chip.active > span { color: inherit; }
+[data-skin="cardbox"] .filter-indicator { border-radius: 0; }
 
 .filter-chip {
   display: inline-flex;
@@ -3244,7 +3308,8 @@ body {
 
 .skill-pane-note code { font-size: 0.76rem; color: var(--text2); }
 
-.skill-list { display: flex; flex-direction: column; }
+/* 技能清单：行重排时离场行以绝对定位的副本在原位淡出，容器提供定位基准。 */
+.skill-list { position: relative; display: flex; flex-direction: column; }
 
 .skill-row {
   position: relative;
@@ -3441,6 +3506,10 @@ body[data-theme="dark"] .skill-logo { color: hsl(var(--hue) 55% 68%); }
 }
 
 .skill-pane-head { display: flex; align-items: center; gap: 11px; }
+/* 详情正文容器：延续外层 flex 列与间距，内部区块在标题位移过半后淡入。 */
+.library-detail-body { display: flex; flex-direction: column; gap: 18px; }
+/* 启用面板的挂载槽：不产生盒子，面板仍是视图的直接 flex 子项。 */
+.library-enable-slot { display: contents; }
 
 .skill-pane-head .skill-logo { width: 42px; height: 42px; border-radius: var(--radius-lg); font-size: 0.84rem; }
 
@@ -3544,7 +3613,15 @@ body[data-theme="dark"] .skill-logo { color: hsl(var(--hue) 55% 68%); }
 .skills-view .skills-status-filters { gap: 22px; }
 .skills-view .skills-status-filters .filter-chip { position: relative; padding: 0; min-height: 56px; border: 0; border-radius: 0; background: none; font-size: 0.8rem; color: var(--text3); box-shadow: none; }
 .skills-view .skills-status-filters .filter-chip.active { color: var(--text); font-weight: 650; }
-.skills-view .skills-status-filters .filter-chip.active::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); }
+/* 技能库的状态筛选是文本页签：共用指示条收为页签底部的 2px 下划线，替代各自的静态 ::after。 */
+.skills-view .filter-indicator {
+  --indicator-height: 2px;
+  --indicator-offset-y: 54px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+.skills-view .skills-status-filters .filter-chip.active::after { content: none; }
 .skills-view .skills-status-filters .filter-chip > span { font-size: 0.72rem; color: var(--text3); }
 .skills-view .skills-filter-actions { margin-left: auto; }
 .skills-view .skills-filter-actions .btn { padding-inline: 6px; font-size: 0.72rem; }
