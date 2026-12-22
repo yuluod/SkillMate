@@ -1677,10 +1677,11 @@ describe("场景与 Git 备份流程", () => {
     invoke.mockResolvedValueOnce(created);
     const showToast = vi.fn();
     const setView = vi.fn();
+    const invalidateSnapshot = vi.fn();
     const skills = [{ path: "/tmp/writer", name: "writer" }];
     const { result } = renderHook(() => {
       const [scenarios, setScenarios] = React.useState([]);
-      const flow = useScenarioFlow({ scenarios, setScenarios, allSkills: skills, selectableSkills: skills, showToast, setView });
+      const flow = useScenarioFlow({ scenarios, setScenarios, allSkills: skills, selectableSkills: skills, showToast, setView, invalidateSnapshot });
       return { ...flow, scenarios };
     });
 
@@ -1698,8 +1699,10 @@ describe("场景与 Git 备份流程", () => {
       skillIds: ["/tmp/writer"],
     });
     expect(result.current.scenarios).toEqual([created]);
+    expect(invalidateSnapshot).toHaveBeenCalledWith("scenarios");
     await act(async () => { await result.current.remove(created.id); });
     expect(result.current.scenarios).toEqual([]);
+    expect(invalidateSnapshot).toHaveBeenCalledTimes(2);
     expect(invoke).toHaveBeenLastCalledWith("delete_scenario", { scenarioId: created.id });
     expect(setView).toHaveBeenLastCalledWith("scenarios");
   });

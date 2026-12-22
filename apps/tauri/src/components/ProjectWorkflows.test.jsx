@@ -67,7 +67,7 @@ it.each(["ready", "missing", "external"])("enables only complete library scenari
   const scenario = { id: "review", name: "Review", skill_ids: [skill.path] };
   const onEnable = vi.fn(); const setView = vi.fn();
   function Harness() {
-    const flow = useScenarioFlow({ scenarios: [scenario], allSkills: skills, selectableSkills: skills, showToast: vi.fn(), setScenarios: vi.fn(), setView });
+    const flow = useScenarioFlow({ scenarios: [scenario], allSkills: skills, selectableSkills: skills, showToast: vi.fn(), setScenarios: vi.fn(), setView, invalidateSnapshot: vi.fn() });
     return <ScenarioView scenarios={[scenario]} skills={skills} flow={flow} onEnable={onEnable} projectPath="/project" />;
   }
   render(<Harness />, { wrapper });

@@ -8,7 +8,7 @@ import { skillmateApi } from "./skillmateApi.js";
 import { useI18n } from "./i18n.jsx";
 import { toUserErrorMessage } from "./errorMessage.mjs";
 
-export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showToast, setScenarios, setView }) {
+export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showToast, setScenarios, setView, invalidateSnapshot }) {
   const { t, language } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -68,6 +68,7 @@ export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showTo
         description: description || t("scenario.defaultDescription"),
         skillIds,
       });
+      invalidateSnapshot("scenarios");
       showToast(t("scenario.toast.created"), "success");
       clearEditor();
       setScenarios(current => [...current, created]);
@@ -77,18 +78,19 @@ export function useScenarioFlow({ scenarios, allSkills, selectableSkills, showTo
     } finally {
       setCreating(false);
     }
-  }, [clearEditor, creating, description, language, setScenarios, manualInput, name, selectableSkills, selectedPaths, setView, showToast, t]);
+  }, [clearEditor, creating, description, invalidateSnapshot, language, setScenarios, manualInput, name, selectableSkills, selectedPaths, setView, showToast, t]);
 
   const remove = useCallback(async (id) => {
     try {
       await skillmateApi.scenarios.delete(id);
+      invalidateSnapshot("scenarios");
       if (activeId === id) setActiveId("");
       showToast(t("scenario.toast.deleted"), "success");
       setScenarios(current => current.filter(item => item.id !== id));
     } catch (e) {
       showToast(t("scenario.toast.deleteFailed", { message: toUserErrorMessage(e, t("error.safeRetry")) }), "error");
     }
-  }, [activeId, setScenarios, showToast, t]);
+  }, [activeId, invalidateSnapshot, setScenarios, showToast, t]);
 
   const copyPaths = useCallback(async (paths) => {
     const text = formatScenarioCopyText(paths);

@@ -212,6 +212,15 @@ function App() {
   const toastTimerRef = useRef(null);
   const mountedRef = useRef(false);
   const loadRequestRef = useRef(0);
+  // 场景与忽略列表在写入成功后走局部更新（不重新 loadData），在途 dashboard 快照
+  // 不含这些变更；局部写入递增对应数据域代次，晚到的旧快照按域跳过，避免覆盖。
+  const snapshotEpochRef = useRef({ scenarios: 0, ignoredPaths: 0 });
+  const invalidateSnapshot = useCallback((domain) => {
+    snapshotEpochRef.current = {
+      ...snapshotEpochRef.current,
+      [domain]: snapshotEpochRef.current[domain] + 1,
+    };
+  }, []);
   // loadData 与 gitBackupFlow 互相依赖（见两处定义），hydrate 经此引用取最新值。
   const gitHydrateRef = useRef(null);
   // loadData 声明早于 useUpdateFlow，resetUpdateState 经此引用打破声明顺序循环。
@@ -342,20 +351,23 @@ function App() {
   const loadData = useCallback(async (options = {}) => {
     const resetUpdates = options?.resetUpdates ?? true;
     const requestId = ++loadRequestRef.current;
+    const epochAtDispatch = snapshotEpochRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const { assistants, librarySkills, tags, scenarios, git, ignoredPaths, diagnostics = [] } = await skillmateApi.inventory.loadDashboard();
       if (!mountedRef.current || requestId !== loadRequestRef.current) return;
       const failedSections = new Set(diagnostics.map((item) => item.section));
+      const staleScenarios = snapshotEpochRef.current.scenarios !== epochAtDispatch.scenarios;
+      const staleIgnored = snapshotEpochRef.current.ignoredPaths !== epochAtDispatch.ignoredPaths;
       setDataRevision((revision) => revision + 1);
       setData((current) => ({
         assistants,
         librarySkills,
-        ignoredPaths: failedSections.has("ignored") ? current.ignoredPaths : ignoredPaths,
+        ignoredPaths: failedSections.has("ignored") || staleIgnored ? current.ignoredPaths : ignoredPaths,
         git: failedSections.has("git") ? current.git : git,
       }));
-      if (!failedSections.has("scenarios")) setScenarios(scenarios);
+      if (!failedSections.has("scenarios") && !staleScenarios) setScenarios(scenarios);
       if (!failedSections.has("tags")) {
         setTags((current) => tags.map((tag) => ({
           ...tag,
@@ -431,6 +443,7 @@ function App() {
     allSkills: scenarioSkills,
     selectableSkills: scenarioSkills,
     showToast,
+    invalidateSnapshot,
     setView,
   });
   const activeScenario = scenarioFlow.active;
@@ -698,8 +711,13 @@ function App() {
       showToast(toUserErrorMessage(error, t("error.safeRetry")), "error");
       return;
     }
+    // 后端已提交：在途 dashboard 快照与本条之前发出的列表回包均已过期。
+    // 本条自己发起的列表请求携带当前代次；连续切换时只接受最新一次写入之后的回包。
+    invalidateSnapshot("ignoredPaths");
+    const epoch = snapshotEpochRef.current.ignoredPaths;
     try {
       const ignoredPaths = await skillmateApi.ignore.list();
+      if (snapshotEpochRef.current.ignoredPaths !== epoch) return;
       setData(current => ({ ...current, ignoredPaths }));
     } catch {
       await loadData({ resetUpdates: false });
