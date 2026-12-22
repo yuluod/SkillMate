@@ -21,7 +21,9 @@ runs:
           echo "$digest  $asset" | sha256sum -c -
         fi
         if [[ "$RUNNER_OS" == Windows ]]; then
-          unzip -q "$asset"
+          # runner 的 Git Bash 没有 unzip：用系统自带 PowerShell 的 Expand-Archive 解压 zip。
+          asset_win=$(cygpath -w "$PWD/$asset")
+          powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '$asset_win' -DestinationPath '.' -Force"
           cygpath -w "$PWD/nsh/bin" >> "$GITHUB_PATH"
         else
           tar -xzf "$asset"
