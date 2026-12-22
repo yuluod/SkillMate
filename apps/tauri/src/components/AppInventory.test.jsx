@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.jsx";
@@ -293,5 +293,101 @@ describe("技能库与父页面协作", () => {
     await user.click(within(dialog).getByRole("button", { name: "确认回滚" }));
     const applied = invoke.mock.calls.find(([command]) => command === "apply_skill_rollback");
     expect(applied?.[1]).toEqual({ path: healthy.path, planToken: "rollback-token" });
+  });
+
+  it("迟到的全量快照不覆盖场景局部更新", async () => {
+    const user = userEvent.setup();
+    start([healthy]);
+    await screen.findByText("healthy", { selector: ".skill-title" });
+    let releaseScenarios;
+    invoke.mockImplementation(async (command, args) => {
+      if (command === "dashboard_inventory") return [[], [healthy]];
+      if (command === "get_all_tags") return [];
+      // get_scenarios 挂起模拟在途快照；回包内容不含新场景，也不含刚删除的场景。
+      if (command === "get_scenarios") return new Promise((resolve) => { releaseScenarios = () => resolve([]); });
+      if (command === "list_ignored_skills") return [];
+      if (command === "get_git_backup") return { enabled: false, repo_path: "", remote_url: "" };
+      if (command === "create_scenario") return { id: "new", name: args.name, skill_ids: args.skillIds };
+      throw new Error(`测试未配置命令：${command}`);
+    });
+    await user.click(screen.getByRole("button", { name: "刷新" }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "应用场景" }));
+    await user.click(screen.getByRole("button", { name: "新建场景" }));
+    await user.type(screen.getByLabelText("场景名称"), "新场景");
+    await user.click(screen.getByRole("button", { name: "创建" }));
+    expect(screen.getByText("新场景")).toBeTruthy();
+    releaseScenarios();
+    await waitFor(() => expect(screen.queryByText("加载中...")).toBeNull());
+    expect(screen.getByText("新场景")).toBeTruthy();
+  });
+
+  it("迟到的全量快照不会让已删除场景复活", async () => {
+    const user = userEvent.setup();
+    const oldScenario = { id: "old", name: "旧场景", skill_ids: [] };
+    let getScenarios = () => [oldScenario];
+    let releaseScenarios;
+    invoke.mockImplementation(async (command) => {
+      if (command === "dashboard_inventory") return [[], [healthy]];
+      if (command === "get_all_tags") return [];
+      if (command === "get_scenarios") return getScenarios();
+      if (command === "list_ignored_skills") return [];
+      if (command === "get_git_backup") return { enabled: false, repo_path: "", remote_url: "" };
+      if (command === "delete_scenario") return "已删除";
+      throw new Error(`测试未配置命令：${command}`);
+    });
+    render(<I18nProvider><App /></I18nProvider>);
+    await screen.findByText("healthy", { selector: ".skill-title" });
+    // 刷新在途（get_scenarios 挂起），回包内容是删除前的旧清单。
+    getScenarios = () => new Promise((resolve) => { releaseScenarios = () => resolve([oldScenario]); });
+    await user.click(screen.getByRole("button", { name: "刷新" }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "应用场景" }));
+    expect(screen.getByText("旧场景")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "删除场景 旧场景" }));
+    expect(screen.queryByText("旧场景")).toBeNull();
+    releaseScenarios();
+    await waitFor(() => expect(screen.queryByText("加载中...")).toBeNull());
+    expect(screen.queryByText("旧场景")).toBeNull();
+  });
+
+  it("忽略列表的乱序回包以最后一次写入为准", async () => {
+    const user = userEvent.setup();
+    const unmanaged = (name, path) => ({
+      ...healthy, name, path, managed_by_app: false,
+      source_type: "local", origin_kind: "local", sync_state: "unprobed", can_check: false,
+    });
+    const first = unmanaged("alpha", "/tmp/skillmate/alpha");
+    const second = unmanaged("beta", "/tmp/skillmate/beta");
+    start([first, second]);
+    await screen.findByText("alpha", { selector: ".skill-title" });
+    let releaseFirstList;
+    let listCalls = 0;
+    invoke.mockImplementation(async (command, args) => {
+      if (command === "dashboard_inventory") return [[], [first, second]];
+      if (command === "get_all_tags") return [];
+      if (command === "get_scenarios") return [];
+      if (command === "get_git_backup") return { enabled: false, repo_path: "", remote_url: "" };
+      if (command === "list_ignored_skills") {
+        listCalls += 1;
+        // 第一次忽略的列表回包慢于第二次：乱序到达时不得覆盖最新一次写入。
+        if (listCalls === 1) return new Promise((resolve) => { releaseFirstList = () => resolve([first.path]); });
+        return [first.path, second.path];
+      }
+      if (command === "set_skill_ignore") return "已忽略";
+      throw new Error(`测试未配置命令：${command}`);
+    });
+    const rowOf = (name) => screen.getByText(name, { selector: ".skill-title" }).closest('[role="row"]');
+    const ignore = async (name) => {
+      await user.click(within(rowOf(name)).getByRole("button", { name: `${name} 的更多操作` }));
+      await user.click(within(rowOf(name)).getByRole("button", { name: "忽略此条目" }));
+    };
+    await ignore("alpha");
+    await ignore("beta");
+    await screen.findByRole("button", { name: /^已忽略\s*2$/ });
+    releaseFirstList();
+    // 宏任务边界确保乱序回包的处理与 React 提交已完成，再断言最终状态。
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.queryByText("alpha", { selector: ".skill-title" })).toBeNull();
+    expect(screen.queryByText("beta", { selector: ".skill-title" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^已忽略\s*2$/ })).toBeTruthy();
   });
 });
