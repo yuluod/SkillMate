@@ -460,6 +460,8 @@ jobs:
           while IFS=$'\t' read -r id name; do
             case "$name" in
               SkillMate_*|SkillMate-[0-9]*) ;;
+              # latest.json 是 updater 清单，由后续步骤重新生成，保持原名不标注。
+              latest.json*) ;;
               *) echo "::error::未知 Tauri 附件 $name"; exit 1 ;;
             esac
             gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" \
